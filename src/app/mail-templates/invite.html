@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invitation for joining our team</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  @media only screen and (max-width:620px) {
+    .px { padding-left:20px !important; padding-right:20px !important; }
+    .headline { font-size:20px !important; }
+    .watermark { font-size:30px !important; }
+  }
+</style>
+</head>
+<body style="margin:0;padding:0;background:#f4f6f7;">
+<div style="display:none;max-height:0;overflow:hidden;">You've been invited to join Vativa Hub.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td align="center" style="padding:14px 8px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:660px;background:#ffffff;border-radius:12px;overflow:hidden;font-family:'DM Sans',Arial,Helvetica,sans-serif;color:#222222;">
+
+  <!-- Banner: image is the background only; logo and text are real HTML -->
+  <tr><td background="https://vativa-lms.netlify.app/imgcomponent/invite-banner.png" bgcolor="#5b9eaa" height="188" valign="top" style="background:#5b9eaa url('https://vativa-lms.netlify.app/imgcomponent/invite-banner.png') center/cover no-repeat;height:188px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+      <tr><td align="left" style="padding:16px 0 0 16px;height:60px;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+          <tr><td align="center">
+            <img src="https://vativa-lms.netlify.app/imgcomponent/Vativa%20logo.png" width="34" alt="" style="display:block;border:0;width:34px;height:auto;">
+            <div style="padding-top:3px;color:#ffffff;font-size:7px;line-height:9px;font-weight:700;white-space:nowrap;">VATIVA HUB</div>
+          </td></tr>
+        </table>
+      </td></tr>
+      <tr><td align="center" style="padding:40px 16px 20px;color:#ffffff;">
+        <div class="headline" style="font-size:24px;line-height:32px;font-weight:700;">Great people. Limitless possibilities</div>
+        <div style="font-size:10px;line-height:18px;font-weight:700;">Subject: Invitation for joining our team.</div>
+      </td></tr>
+    </table>
+  </td></tr>
+
+  <tr><td class="px" style="padding:30px 18px 0;">
+    <h1 style="margin:0 0 18px;font-size:22px;line-height:28px;font-weight:700;">Hello,</h1>
+    <p style="margin:0 0 20px;font-size:15px;line-height:22px;color:#333333;">You've been invited to join <b style="color:#67bccb;">Vativa Hub!</b></p>
+    <p style="margin:0 0 10px;font-size:12px;line-height:21px;">We're excited to invite you to Vativa Hub, a space designed to bring people, ideas, and collaboration together.</p>
+    <p style="margin:0 0 10px;font-size:12px;line-height:21px;">You've been invited with the role: <b style="color:#67bccb;">{{roleName}}</b></p>
+    <p style="margin:0 0 22px;font-size:12px;line-height:21px;">As {{article}} {{roleName}}, you'll be able to join our growing community, connect with our team, and begin exploring the opportunities and resources available to you through Vativa Hub.</p>
+    <p style="margin:0 0 8px;font-size:15px;line-height:22px;color:#333333;">Your next chapter starts here.</p>
+    <p style="margin:0;font-size:12px;line-height:21px;">We believe that great things happen when people come together with a shared purpose. Vativa Hub is here to make collaboration easier, help you stay connected, and give you a central place to get started.</p>
+  </td></tr>
+
+  <tr><td align="center" bgcolor="#ffffff" style="padding:28px 8px 0;">
+    <div class="watermark" style="font-size:61px;line-height:1.2;font-weight:700;color:#eeeeee;">Ready to get started?</div>
+  </td></tr>
+
+  <tr><td align="center" bgcolor="#ffffff" style="background:linear-gradient(180deg,#ffffff 35%,#a9d8e0 100%);padding:6px 16px 14px;">
+    <a href="{{signupLink}}" target="_blank" style="display:inline-block;padding:7px 8px;min-width:60px;background:#67bccb;border-radius:20px;box-shadow:2px 2px 4px rgba(0,0,0,0.18);color:#ffffff;font-size:9px;line-height:12px;text-decoration:none;">Join Vativa Hub</a>
+    <p style="margin:14px 0 0;font-size:10px;line-height:15px;">This Link will be valid for {{expiryHours}} Hours.</p>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:72px;">
+      <tr>
+        <td style="font-size:10px;padding-right:4px;">Stay Connected</td>
+        {{socialLinks}}
+      </tr>
+    </table>
+  </td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>

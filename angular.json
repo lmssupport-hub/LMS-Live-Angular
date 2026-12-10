@@ -23,6 +23,11 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "**/*.html",
+                "input": "src/app/mail-templates",
+                "output": "mail-templates"
               }
             ],
             "styles": [

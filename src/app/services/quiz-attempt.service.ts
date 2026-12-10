@@ -58,6 +58,8 @@ export interface QuizAttempt {
   lockedMessage?: string | null;
   /** Seconds since the attempt started (frozen once submitted). */
   elapsedSeconds: number;
+  /** Time allowed for the attempt (seconds). The screen counts down from this and submits at 0. */
+  timeLimitSeconds?: number | null;
   /** Only after the quiz is finished. */
   score: number | null;
   maxScore: number | null;
@@ -87,7 +89,9 @@ export interface ReviewQuestion {
 
 export interface QuizReview {
   correctCount: number;
+  /** Answered but wrong (unanswered not included). */
   incorrectCount: number;
+  unansweredCount?: number;
   questions: ReviewQuestion[];
 }
 

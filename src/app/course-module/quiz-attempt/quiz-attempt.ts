@@ -17,17 +17,21 @@ import {
   QuizSection,
 } from '../../services/quiz-attempt.service';
 
-type QuestionState = 'completed' | 'incomplete' | 'unsaved' | 'idle';
+type QuestionState = 'answered' | 'unanswered' | 'visited' | 'marked' | 'idle';
+type ReviewFilter = 'all' | 'correct' | 'incorrect';
 
 interface PaletteItem {
   index: number;
   question: QuizQuestion;
   state: QuestionState;
   current: boolean;
+  answered: boolean;
 }
 
 const SAVE_DELAY_CHOICE_MS = 500;
 const SAVE_DELAY_TEXT_MS = 900;
+/** Used for the countdown only when the server does not send `timeLimitSeconds`. */
+const DEFAULT_SECONDS_PER_QUESTION = 60;
 
 const TYPE_LABEL: Record<QuizQuestionType, string> = {
   SINGLE_ANSWER: 'Single choice',
@@ -38,7 +42,7 @@ const TYPE_LABEL: Record<QuizQuestionType, string> = {
 /**
  * Learner "Attempt Quiz" screen (Sections bar, question card, timer, question palette, legend).
  * Answers are saved automatically (and on Next / Previous / Submit Section / Finish).
- * The timer counts up from the moment the learner first opened the quiz.
+ * The quiz screen shows a countdown; the Score page shows the time taken.
  *
  * It can run in two ways:
  *  - as a routed page (ids come from the route params), or
@@ -98,10 +102,12 @@ export class QuizAttemptPage implements OnInit, OnDestroy {
   // ---------- local answer state ----------
   protected readonly answers = signal<Record<number, QuizAnswer>>({});
   protected readonly textAnswerError = signal<string | null>(null);
-  /** Answered, changed on screen but not saved on the server yet (yellow). */
+  /** Answered, changed on screen but not saved on the server yet. */
   protected readonly dirtyIds = signal<ReadonlySet<number>>(new Set());
-  /** Questions the learner has opened (an opened question without an answer is "Incomplete", red). */
+  /** Questions the learner has opened. */
   protected readonly visitedIds = signal<ReadonlySet<number>>(new Set());
+  /** Questions marked for review. */
+  protected readonly markedIds = signal<ReadonlySet<number>>(new Set());
   private readonly versions = new Map<number, number>();
   private readonly saveTimers = new Map<number, ReturnType<typeof setTimeout>>();
 
@@ -109,19 +115,47 @@ export class QuizAttemptPage implements OnInit, OnDestroy {
   protected readonly confirm = signal<'section' | 'finish' | null>(null);
   protected readonly busy = signal(false);
   protected readonly actionError = signal<string | null>(null);
+  /** Full screen loader while the finished quiz is being submitted. */
+  protected readonly submitting = signal(false);
+  /** The time ran out and the quiz is being submitted automatically (changes the loader text). */
+  protected readonly timeUp = signal(false);
+  /** Validation error from Finish: keeps blocking until the learner changes an answer. */
+  private readonly finishError = signal<string | null>(null);
 
-  // ---------- Score page: Correct / Incorrect Answer - View ----------
-  protected readonly reviewKind = signal<'correct' | 'incorrect' | null>(null);
+  // ---------- Score page: View Summary ----------
+  protected readonly reviewFilter = signal<ReviewFilter | null>(null);
   protected readonly review = signal<QuizReview | null>(null);
   protected readonly reviewLoading = signal(false);
   protected readonly reviewError = signal<string | null>(null);
+  private reviewRequest = 0;
+
+  private readonly numberedReview = computed(() =>
+    (this.review()?.questions ?? []).map((question, index) => ({ question, number: index + 1 })),
+  );
+  protected readonly reviewStats = computed(() => {
+    if (!this.review()) return null;
+    const items = this.numberedReview();
+    return {
+      all: items.length,
+      correct: items.filter((i) => i.question.correct).length,
+      incorrect: items.filter((i) => !i.question.correct && i.question.answered).length,
+      unanswered: items.filter((i) => !i.question.correct && !i.question.answered).length,
+    };
+  });
+  protected readonly reviewTabs = computed(() => {
+    const stats = this.reviewStats();
+    return [
+      { key: 'all' as ReviewFilter, label: 'All', count: stats?.all ?? 0 },
+      { key: 'correct' as ReviewFilter, label: 'Correct', count: stats?.correct ?? 0 },
+      { key: 'incorrect' as ReviewFilter, label: 'Incorrect', count: stats?.incorrect ?? 0 },
+    ];
+  });
   protected readonly reviewQuestions = computed(() => {
-    const kind = this.reviewKind();
-    const data = this.review();
-    if (!kind || !data) return [];
-    return data.questions
-      .map((question, index) => ({ question, number: index + 1 }))
-      .filter((item) => (kind === 'correct' ? item.question.correct : !item.question.correct));
+    const filter = this.reviewFilter();
+    const items = this.numberedReview();
+    if (filter === 'correct') return items.filter((i) => i.question.correct);
+    if (filter === 'incorrect') return items.filter((i) => !i.question.correct && i.question.answered);
+    return items;
   });
 
   // ---------- timer ----------
@@ -164,14 +198,22 @@ export class QuizAttemptPage implements OnInit, OnDestroy {
     return q ? TYPE_LABEL[q.type] : '';
   });
 
-  protected readonly timerText = computed(() => {
-    const total = this.elapsedSeconds();
-    const h = Math.floor(total / 3600);
-    const m = Math.floor((total % 3600) / 60);
-    const s = total % 60;
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${pad(h)}:${pad(m)}:${pad(s)}`;
-  });
+  /** Time taken (Score page and print). */
+  protected readonly timerText = computed(() => this.formatTime(this.elapsedSeconds()));
+
+  /** Time allowed: the server's limit (fallback only for an older server that does not send it). */
+  private readonly timeLimitSeconds = computed(
+    () => this.attempt()?.timeLimitSeconds || this.totalQuestions() * DEFAULT_SECONDS_PER_QUESTION,
+  );
+
+  /** Seconds left (quiz screen). */
+  protected readonly remainingSeconds = computed(() => Math.max(0, this.timeLimitSeconds() - this.elapsedSeconds()));
+
+  /** Time remaining (quiz screen). */
+  protected readonly remainingText = computed(() => this.formatTime(this.remainingSeconds()));
+
+  /** Last minute: the timer turns red. */
+  protected readonly timeRunningOut = computed(() => this.remainingSeconds() <= 60);
 
   protected readonly palette = computed<PaletteItem[]>(() => {
     const section = this.currentSection();
@@ -181,7 +223,8 @@ export class QuizAttemptPage implements OnInit, OnDestroy {
       index,
       question,
       current: index === current,
-      state: this.stateOf(question, section.submitted || this.finished()),
+      answered: this.hasAnswer(question.id),
+      state: this.stateOf(question, section.submitted || this.finished(), index === current),
     }));
   });
 
@@ -198,6 +241,7 @@ export class QuizAttemptPage implements OnInit, OnDestroy {
     if (!a || !a.maxScore || a.maxScore <= 0 || a.score == null) return 0;
     return Math.max(0, Math.min(1, a.score / a.maxScore));
   });
+  protected readonly scorePercent = computed(() => Math.round(this.scoreFraction() * 100));
   /** Ring circle (r = 125): visible arc length and the full length. */
   protected readonly ringDash = computed(() => {
     const length = 2 * Math.PI * 125;
@@ -211,28 +255,13 @@ export class QuizAttemptPage implements OnInit, OnDestroy {
   protected readonly unansweredInSection = computed(
     () => this.currentSection()?.questions.filter((q) => !this.hasAnswer(q.id)).length ?? 0,
   );
-  /** Unanswered questions the learner can still answer (submitted sections are locked, so they are not counted). */
-  private readonly unansweredOpen = computed(() =>
-    this.sections()
-      .filter((s) => !s.submitted)
-      .reduce((n, s) => n + s.questions.filter((q) => !this.hasAnswer(q.id)).length, 0),
-  );
-  /** Finish stays unavailable until every question is answered. */
-  protected readonly finishDisabled = computed(() => this.busy() || this.unansweredOpen() > 0);
+  protected readonly markedTotal = computed(() => this.markedIds().size);
+  protected readonly finishDisabled = computed(() => this.busy());
   /** Submit Section also needs all answers, because a submitted section can't be answered later. */
   protected readonly submitSectionDisabled = computed(
     () => this.locked() || this.busy() || this.unansweredInSection() > 0,
   );
-  /**
-   * Next is disabled for an unanswered choice question. For a text question it stays clickable,
-   * so that next() can show "Answer is required." without moving ahead.
-   */
-  protected readonly nextDisabled = computed(() => {
-    const q = this.currentQuestion();
-    if (this.isLast()) return true;
-    if (this.locked() || !q || q.type === 'SHORT_TEXT') return false;
-    return !this.hasAnswer(q.id);
-  });
+  protected readonly nextDisabled = computed(() => this.isLast());
 
   ngOnInit(): void {
     const params = this.route.snapshot.paramMap;
@@ -287,11 +316,13 @@ export class QuizAttemptPage implements OnInit, OnDestroy {
     this.saveTimers.clear();
     this.versions.clear();
     this.dirtyIds.set(new Set());
-    this.reviewKind.set(null);
-    this.review.set(null);
+    this.resetReview();
     this.actionError.set(null);
+    this.finishError.set(null);
     this.textAnswerError.set(null);
     this.confirm.set(null);
+    this.submitting.set(false);
+    this.timeUp.set(false);
 
     this.attempt.set(attempt);
     const saved: Record<number, QuizAnswer> = {};
@@ -302,6 +333,7 @@ export class QuizAttemptPage implements OnInit, OnDestroy {
       }
     }
     this.answers.set(saved);
+    this.markedIds.set(this.readMarked(attempt));
     // resume on the first section that is not submitted yet
     const firstOpen = attempt.sections.findIndex((s) => !s.submitted);
     this.sectionIndex.set(firstOpen === -1 ? 0 : firstOpen);
@@ -316,6 +348,7 @@ export class QuizAttemptPage implements OnInit, OnDestroy {
       this.stopTimer();
       this.elapsedSeconds.set(attempt.elapsedSeconds);
     }
+    if (attempt.status === 'SUBMITTED') this.loadReview();
   }
 
   /** "Start Quiz": the timer starts now. */
@@ -350,29 +383,48 @@ export class QuizAttemptPage implements OnInit, OnDestroy {
   // Score page actions
   // ------------------------------------------------------------------
 
-  protected openReview(kind: 'correct' | 'incorrect'): void {
-    this.reviewKind.set(kind);
-    this.reviewError.set(null);
-    if (this.review()) return; // already loaded for this attempt
+  protected openReview(): void {
+    this.reviewFilter.set('all');
+    this.loadReview(); // normally already loaded in the background
+  }
+
+  protected setReviewFilter(filter: ReviewFilter): void {
+    this.reviewFilter.set(filter);
+  }
+
+  private loadReview(): void {
+    if (this.review() || this.reviewLoading()) return;
+    const request = ++this.reviewRequest;
     this.reviewLoading.set(true);
+    this.reviewError.set(null);
     this.api.review(this.courseId, this.courseSectionId, this.bankId).subscribe({
       next: (data) => {
+        if (request !== this.reviewRequest) return;
         this.review.set(data);
         this.reviewLoading.set(false);
       },
       error: (error) => {
+        if (request !== this.reviewRequest) return;
         this.reviewLoading.set(false);
         this.reviewError.set((error?.error as { message?: string } | undefined)?.message || 'The answers could not be loaded.');
       },
     });
   }
 
+  private resetReview(): void {
+    this.reviewRequest++;
+    this.reviewFilter.set(null);
+    this.review.set(null);
+    this.reviewLoading.set(false);
+    this.reviewError.set(null);
+  }
+
   protected closeReview(): void {
-    this.reviewKind.set(null);
+    this.reviewFilter.set(null);
   }
 
   protected closeOverlays(): void {
-    if (this.reviewKind()) {
+    if (this.reviewFilter()) {
       this.closeReview();
     } else {
       this.closeConfirm();
@@ -500,8 +552,15 @@ export class QuizAttemptPage implements OnInit, OnDestroy {
   }
 
   // ------------------------------------------------------------------
-  // timer (counts up)
+  // timer
   // ------------------------------------------------------------------
+
+  private formatTime(total: number): string {
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    return `${this.pad(h)}:${this.pad(m)}:${this.pad(s)}`;
+  }
 
   private startTimer(baseSeconds: number): void {
     this.stopTimer();
@@ -510,7 +569,27 @@ export class QuizAttemptPage implements OnInit, OnDestroy {
     this.elapsedSeconds.set(baseSeconds);
     this.timerHandle = setInterval(() => {
       this.elapsedSeconds.set(this.timerBase + Math.floor((Date.now() - this.timerStartedAt) / 1000));
+      this.checkTimeUp();
     }, 1000);
+    this.checkTimeUp(); // a resumed attempt may already be over time
+  }
+
+  /** Time is up: the quiz is submitted by itself (no confirmation dialog). */
+  private checkTimeUp(): void {
+    if (this.attempt()?.status !== 'IN_PROGRESS' || this.submitting() || this.busy()) return;
+    if (!this.totalQuestions() || this.remainingSeconds() > 0) return;
+    this.autoSubmit();
+  }
+
+  private autoSubmit(): void {
+    this.stopTimer();
+    this.timeUp.set(true);
+    this.busy.set(true);
+    this.actionError.set(null);
+    this.confirm.set(null);
+    this.submitting.set(true);
+    // best effort: save what is still unsaved, then Finish no matter what (the server rejects saves after the time limit)
+    this.flushAll().subscribe(() => this.finishQuiz());
   }
 
   private stopTimer(): void {
@@ -544,11 +623,58 @@ export class QuizAttemptPage implements OnInit, OnDestroy {
     if (this.locked()) return;
     const value = (event.target as HTMLTextAreaElement).value;
     if (!value.trim()) {
-      this.textAnswerError.set('Answer is required.'); // empty or only spaces = not answered
+      this.textAnswerError.set(null); // empty or only spaces = not answered
     } else {
       this.textAnswerError.set(value.length >= 500 ? 'Maximum Length 500 Characters.' : null);
     }
     this.setAnswer(question.id, { optionIds: [], text: value }, SAVE_DELAY_TEXT_MS);
+  }
+
+  /** "Clear Response": removes everything selected / typed for the question. */
+  protected clearResponse(question: QuizQuestion): void {
+    if (this.locked() || !this.hasAnswer(question.id)) return;
+    this.textAnswerError.set(null);
+    const text = question.type === 'SHORT_TEXT' ? '' : null;
+    this.setAnswer(question.id, { optionIds: [], text }, 0);
+  }
+
+  // ------------------------------------------------------------------
+  // mark for review (kept in this browser, per attempt)
+  // ------------------------------------------------------------------
+
+  protected isMarked(questionId: number): boolean {
+    return this.markedIds().has(questionId);
+  }
+
+  protected toggleMark(questionId: number): void {
+    if (this.locked()) return;
+    const next = new Set(this.markedIds());
+    if (!next.delete(questionId)) next.add(questionId);
+    this.markedIds.set(next);
+    const attempt = this.attempt();
+    if (!attempt) return;
+    try {
+      localStorage.setItem(this.markedKey(attempt), JSON.stringify([...next]));
+    } catch {
+      // storage blocked: the marks stay only while the page is open
+    }
+  }
+
+  private markedKey(attempt: QuizAttempt): string {
+    return `quiz-marked:${this.courseId}:${this.courseSectionId}:${this.bankId}:${attempt.attemptNumber}`;
+  }
+
+  private readMarked(attempt: QuizAttempt): ReadonlySet<number> {
+    try {
+      const key = this.markedKey(attempt);
+      if (attempt.status !== 'IN_PROGRESS') {
+        localStorage.removeItem(key);
+        return new Set();
+      }
+      return new Set<number>(JSON.parse(localStorage.getItem(key) ?? '[]'));
+    } catch {
+      return new Set();
+    }
   }
 
   private setAnswer(questionId: number, answer: QuizAnswer, saveDelayMs: number): void {
@@ -556,6 +682,7 @@ export class QuizAttemptPage implements OnInit, OnDestroy {
     this.versions.set(questionId, (this.versions.get(questionId) ?? 0) + 1);
     this.dirtyIds.update((ids) => new Set(ids).add(questionId));
     this.actionError.set(null);
+    this.finishError.set(null);
     const timer = this.saveTimers.get(questionId);
     if (timer) clearTimeout(timer);
     this.saveTimers.set(
@@ -567,7 +694,7 @@ export class QuizAttemptPage implements OnInit, OnDestroy {
     );
   }
 
-  /** Saves one question now. On failure it stays "Not Saved" (yellow) and is retried on the next change / action. */
+  /** Saves one question now. On failure it stays unsaved and is retried on the next change / action. */
   private saveQuestion(questionId: number): void {
     this.saveRequest(questionId).subscribe((ok) => {
       if (!ok) this.actionError.set('Some answers could not be saved. Check your connection and try again.');
@@ -620,32 +747,36 @@ export class QuizAttemptPage implements OnInit, OnDestroy {
     return !!a && (a.optionIds.length > 0 || (a.text ?? '').trim().length > 0);
   }
 
-  private stateOf(question: QuizQuestion, sectionClosed: boolean): QuestionState {
-    if (this.dirtyIds().has(question.id)) return 'unsaved';
-    if (this.hasAnswer(question.id)) return 'completed';
-    if (sectionClosed || this.visitedIds().has(question.id)) return 'incomplete';
-    return 'idle';
+  private stateOf(question: QuizQuestion, sectionClosed: boolean, current: boolean): QuestionState {
+    if (this.markedIds().has(question.id)) return 'marked';
+    if (this.hasAnswer(question.id)) return 'answered';
+    if (sectionClosed) return 'unanswered';
+    if (current) return 'visited';
+    return this.visitedIds().has(question.id) ? 'unanswered' : 'idle';
   }
 
   protected paletteClass(item: PaletteItem): string {
     const ring = item.current ? ' ring-2 ring-[#2f7f8c] ring-offset-2' : '';
     switch (item.state) {
-      case 'completed':
+      case 'answered':
         return 'bg-[#61b7c5] text-white' + ring;
-      case 'incomplete':
+      case 'unanswered':
         return 'bg-[#ff5a5a] text-white' + ring;
-      case 'unsaved':
+      case 'visited':
         return 'bg-[#ffc94d] text-[#4a3a00]' + ring;
+      case 'marked':
+        return 'bg-[#8b6fd6] text-white' + ring;
       default:
-        return (item.current ? 'bg-[#61b7c5] text-white' : 'bg-white text-[#8a9092]') + ring;
+        return 'bg-white text-[#8a9092]' + ring;
     }
   }
 
   protected paletteLabel(item: PaletteItem): string {
     const text: Record<QuestionState, string> = {
-      completed: 'answered',
-      incomplete: 'not answered',
-      unsaved: 'not saved yet',
+      answered: 'answered',
+      unanswered: 'not answered',
+      visited: 'visited',
+      marked: item.answered ? 'marked for review, answered' : 'marked for review, not answered',
       idle: 'not visited',
     };
     return `Question ${item.index + 1}, ${text[item.state]}`;
@@ -682,12 +813,6 @@ export class QuizAttemptPage implements OnInit, OnDestroy {
   protected next(): void {
     const section = this.currentSection();
     if (!section || this.isLast()) return;
-    const question = this.currentQuestion();
-    // an open question must be answered first; locked (submitted) questions can always be passed
-    if (question && !this.locked() && !this.hasAnswer(question.id)) {
-      if (question.type === 'SHORT_TEXT') this.textAnswerError.set('Answer is required.');
-      return;
-    }
     this.textAnswerError.set(null);
     if (this.questionIndex() < section.questions.length - 1) {
       this.moveTo(this.sectionIndex(), this.questionIndex() + 1);
@@ -720,9 +845,24 @@ export class QuizAttemptPage implements OnInit, OnDestroy {
     this.confirm.set('section');
   }
 
+  /** Validates first; the confirmation dialog opens only when there is no error. */
   protected askFinish(): void {
     if (this.finished() || this.finishDisabled()) return;
-    this.confirm.set('finish');
+    const blocked = this.finishError();
+    if (blocked) {
+      this.actionError.set(blocked);
+      return;
+    }
+    this.busy.set(true);
+    this.actionError.set(null);
+    this.flushAll().subscribe((saved) => {
+      this.busy.set(false);
+      if (!saved) {
+        this.actionError.set('Some answers could not be saved. Check your connection and try again.');
+        return;
+      }
+      this.confirm.set('finish');
+    });
   }
 
   protected closeConfirm(): void {
@@ -734,9 +874,14 @@ export class QuizAttemptPage implements OnInit, OnDestroy {
     if (!kind || this.busy()) return;
     this.busy.set(true);
     this.actionError.set(null);
+    if (kind === 'finish') {
+      this.confirm.set(null);
+      this.submitting.set(true);
+    }
     this.flushAll().subscribe((saved) => {
       if (!saved) {
         this.busy.set(false);
+        this.submitting.set(false);
         this.confirm.set(null);
         this.actionError.set('Some answers could not be saved. Check your connection and try again.');
         return;
@@ -768,18 +913,27 @@ export class QuizAttemptPage implements OnInit, OnDestroy {
       next: (attempt) => {
         this.stopTimer();
         this.attempt.set(attempt);
-        this.review.set(null);
+        this.markedIds.set(this.readMarked(attempt));
+        this.resetReview();
+        this.loadReview();
         this.elapsedSeconds.set(attempt.elapsedSeconds);
         this.busy.set(false);
-        this.confirm.set(null);
+        this.submitting.set(false);
         this.quizFinished.emit();
       },
-      error: (error) => this.failAction(error, 'The quiz could not be submitted. Please try again.'),
+      error: (error) => {
+        const fallback = 'The quiz could not be submitted. Please try again.';
+        // only real validation errors keep blocking; 409 (race / already modified), network and server errors can be retried
+        if ([400, 422].includes(error?.status)) this.finishError.set(error?.error?.message || fallback);
+        this.failAction(error, fallback);
+      },
     });
   }
 
   private failAction(error: { error?: { message?: string } } | undefined, fallback: string): void {
     this.busy.set(false);
+    this.submitting.set(false);
+    this.timeUp.set(false);
     this.confirm.set(null);
     this.actionError.set(error?.error?.message || fallback);
   }

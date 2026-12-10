@@ -44,8 +44,10 @@ const toMessage = (error: unknown, fallback: string): string => {
 const CLOSE_MS = 220;
 /** Must match the slide duration (duration-500) in the template. */
 const SLIDE_MS = 500;
+/** How long the "Verified" tick stays visible before the popup closes by itself. */
+const VERIFIED_CLOSE_MS = 800;
 const OTP_LENGTH = 6;
-const RESEND_SECONDS = 30;
+const RESEND_SECONDS = 60;
 
 @Component({
   selector: 'app-two-fa-verification',
@@ -114,6 +116,7 @@ export class TwoFaVerification implements OnDestroy {
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   private readonly otpInput = viewChild<ElementRef<HTMLInputElement>>('otpInput');
   private closeTimer: ReturnType<typeof setTimeout> | undefined;
+  private verifiedTimer: ReturnType<typeof setTimeout> | undefined;
   private cooldownTimer: ReturnType<typeof setInterval> | undefined;
 
   constructor() {
@@ -141,29 +144,30 @@ export class TwoFaVerification implements OnDestroy {
     if (!this.statusLoaded()) return;
 
     clearTimeout(this.closeTimer);
+    clearTimeout(this.verifiedTimer);
     this.resetDialog();
     this.mode.set(this.enabled() ? 'disable' : 'enable');
     this.closing.set(false);
     this.dialogOpen.set(true);
     // Move focus into the dialog once it has rendered (keyboard / screen reader users).
-    setTimeout(() => {
-      const panel = this.panel()?.nativeElement;
-      panel?.focus();
-      // The existing template uses a fixed title; set its text for the enable flow
-      // without changing the popup markup or its styling.
-      const title = panel?.querySelector<HTMLElement>('[aria-labelledby="tfa-title"] h3, #tfa-title');
-      if (title) title.textContent = this.mode() === 'enable' ? 'Email Verification' : 'Verification';
-    }, 0);
+    setTimeout(() => this.panel()?.nativeElement.focus(), 0);
 
     if (this.mode() === 'disable') {
       this.step.set('otp');
+      // E-mail: the server mails the code. Google Authenticator: nothing is mailed, but the server still has to
+      // open the "turn off" session here (it counts the wrong attempts). Without this call Verify fails with
+      // "Please request a verification code first."
       this.sendOtp(() => setTimeout(() => this.otpInput()?.nativeElement.focus(), 0));
     }
   }
 
+  /** Clicking a method goes straight to its next step (no separate Next button). */
   select(id: TwoFaMethod): void {
+    if (this.busy()) return;
     const option = this.methods.find((m) => m.id === id);
-    if (option?.available) this.selected.set(id);
+    if (!option?.available) return;
+    this.selected.set(id);
+    this.next();
   }
 
   /**
@@ -183,12 +187,34 @@ export class TwoFaVerification implements OnDestroy {
       this.startAuthenticatorSetup();
       return;
     }
+    // Coming back from the code step while the resend timer is still running:
+    // a code was already sent, so just show the code step again instead of sending another one.
+    if (this.cooldown() > 0) {
+      this.error.set('');
+      this.showOtpStep();
+      return;
+    }
     this.sendOtp(() => this.showOtpStep());
   }
 
   /** QR step -> code step ("I've scanned it"). */
   qrScanned(): void {
     this.showOtpStep();
+  }
+
+  /** Back button: code step -> previous step, QR step -> method selection. */
+  back(): void {
+    if (this.busy()) return;
+    this.error.set('');
+
+    if (this.step() === 'otp') {
+      this.otp.set('');
+      const el = this.otpInput()?.nativeElement;
+      if (el) el.value = '';
+      this.step.set(this.selected() === 'google' ? 'qr' : 'method');
+    } else if (this.step() === 'qr') {
+      this.step.set('method');
+    }
   }
 
   private showOtpStep(): void {
@@ -228,7 +254,7 @@ export class TwoFaVerification implements OnDestroy {
     this.error.set('');
   }
 
-  /** Verifies the OTP and turns 2FA on / off in the same request. */
+  /** Verifies the OTP, turns 2FA on / off in the same request, then closes the popup. */
   verify(): void {
     if (!this.canVerify()) return;
 
@@ -247,16 +273,39 @@ export class TwoFaVerification implements OnDestroy {
           this.enabled.set(status.enabled);
           this.currentMethod.set(status.method);
           this.stopCooldown();
+          // Single step: show the "Verified" tick briefly, then close the popup automatically.
+          this.verifiedTimer = setTimeout(() => this.close(), VERIFIED_CLOSE_MS);
         },
         error: (error: unknown) => {
-          this.error.set(toMessage(error, 'Unable to verify the code. Please try again.'));
-          // Expired / too many attempts: the code is gone, so let the user ask for a new one right away.
-          if ((error as HttpErrorResponse)?.status === 410 || (error as HttpErrorResponse)?.status === 429) {
+          const http = error as HttpErrorResponse;
+          const message = toMessage(error, 'Unable to verify the code. Please try again.');
+          this.error.set(message);
+          // Expired / too many attempts / no session: the code is gone, so let the user try again right away.
+          const sessionGone =
+            http?.status === 410 ||
+            http?.status === 429 ||
+            (http?.status === 400 && message.toLowerCase().includes('request a verification code first'));
+          if (sessionGone) {
             this.otp.set('');
             const el = this.otpInput()?.nativeElement;
             if (el) el.value = '';
+            // Turn Off with the authenticator has no Resend button, so open a new session silently.
+            if (this.mode() === 'disable' && this.usesAuthenticator()) {
+              this.reopenChallenge('Please enter a new code from your authenticator app.');
+            }
           }
         },
+      });
+  }
+
+  /** Opens a new "turn off" session on the server without touching the screen, then shows a hint. */
+  private reopenChallenge(message: string): void {
+    this.api
+      .sendOtp(this.action)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.error.set(message),
+        error: (e: unknown) => this.error.set(toMessage(e, 'Unable to start a new verification. Please try again later.')),
       });
   }
 
@@ -272,15 +321,10 @@ export class TwoFaVerification implements OnDestroy {
     });
   }
 
-  /** The server already switched 2FA on / off when the OTP was verified - "Done" just closes the popup. */
-  save(): void {
-    if (!this.verified()) return;
-    this.close();
-  }
-
   @HostListener('document:keydown.escape')
   close(): void {
     if (!this.dialogOpen() || this.closing()) return;
+    clearTimeout(this.verifiedTimer);
     this.closing.set(true);
     this.closeTimer = setTimeout(() => {
       this.dialogOpen.set(false);
@@ -291,6 +335,7 @@ export class TwoFaVerification implements OnDestroy {
 
   ngOnDestroy(): void {
     clearTimeout(this.closeTimer);
+    clearTimeout(this.verifiedTimer);
     this.stopCooldown();
   }
 

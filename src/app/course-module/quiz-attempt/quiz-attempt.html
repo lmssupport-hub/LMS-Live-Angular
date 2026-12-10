@@ -62,9 +62,9 @@
     </section>
   </div>
 } @else if (finished()) {
-  <!-- ===== Score (fits the available height, no scrolling) ===== -->
-  <section class="flex min-h-full flex-col rounded-[22px] bg-white p-4 sm:p-6 lg:h-full" aria-labelledby="score-title">
-    <div class="relative mx-auto flex w-full max-w-[1130px] flex-1 flex-col lg:min-h-0">
+  <!-- ===== Score ===== -->
+  <section class="flex min-h-full flex-col rounded-[22px] bg-white p-4 sm:p-6 lg:h-full lg:overflow-y-auto" aria-labelledby="score-title">
+    <div class="relative mx-auto my-auto flex w-full max-w-[760px] flex-col items-center">
       <button
         type="button"
         class="absolute right-0 top-0 z-20 flex h-[30px] items-center gap-1.5 rounded-full bg-[#f3f3f3] px-4 text-[10px] text-[#4b4b4b] outline-none transition-colors hover:bg-[#e9e9e9] focus-visible:ring-2 focus-visible:ring-[#61b7c5]/60 print:hidden"
@@ -74,11 +74,10 @@
         Print
       </button>
 
-      <h1 id="score-title" class="shrink-0 text-center text-[40px] font-semibold leading-none text-[#61b7c5] lg:text-[44px]">Score</h1>
+      <h1 id="score-title" class="text-center text-[28px] font-semibold leading-none text-[#61b7c5]">Quiz Result</h1>
 
-      <!-- score ring (size follows the screen height) -->
-      <div class="relative z-10 mx-auto mt-3 grid size-[260px] shrink-0 place-items-center rounded-full bg-white lg:size-[min(300px,34vh)]">
-        <svg viewBox="0 0 340 340" class="size-[88%]" role="img" [attr.aria-label]="attempt()?.maxScore ? 'Score ' + attempt()?.score + ' out of ' + attempt()?.maxScore : 'Quiz submitted'">
+      <div class="relative mt-4 grid size-[210px] place-items-center">
+        <svg viewBox="0 0 340 340" class="size-full" role="img" [attr.aria-label]="attempt()?.maxScore ? 'Score ' + attempt()?.score + ' out of ' + attempt()?.maxScore : 'Quiz submitted'">
           <defs>
             <linearGradient id="score-ring-gradient" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stop-color="#61b7c5" />
@@ -94,62 +93,63 @@
           />
           }
         </svg>
-        <p class="absolute text-[30px] font-semibold text-[#666] lg:text-[38px]">
+        <div class="absolute text-center text-[#666]">
           @if (attempt()?.maxScore) {
-            {{ attempt()?.score }}/{{ attempt()?.maxScore }}
+            <p class="text-[28px] font-semibold leading-tight">{{ attempt()?.score }}/{{ attempt()?.maxScore }}</p>
+            <p class="text-[13px]">{{ scorePercent() }}%</p>
           } @else {
-            <span class="text-[20px]">Submitted</span>
-          }
-        </p>
-      </div>
-
-      <!-- grey panel (starts at the middle of the ring) -->
-      <div class="relative mt-4 flex flex-1 flex-col rounded-2xl bg-[#f5f5f5] px-6 pb-4 pt-5 lg:mt-[calc(min(300px,34vh)/-2)] lg:min-h-0 lg:pt-[calc(min(300px,34vh)/2+8px)]">
-        <!-- left: date + attempts -->
-        <div class="mx-auto mb-3 w-full max-w-[260px] rounded-[26px] bg-white px-6 py-5 text-[13px] text-[#4b4b4b] lg:absolute lg:left-0 lg:top-[calc(min(300px,34vh)*0.3)] lg:mb-0 lg:w-[210px] lg:max-w-none lg:rounded-l-none">
-          <p>Date - {{ attempt()?.submittedAt | date: 'dd/MM/yyyy' }}</p>
-          <p class="mt-3">Attempts - {{ pad(attempt()?.attemptNumber ?? 1) }}/{{ pad(attempt()?.maxAttempts ?? 1) }}</p>
-        </div>
-
-        <!-- right: time taken -->
-        <div class="mx-auto mb-3 w-full max-w-[260px] rounded-[26px] bg-white px-6 py-5 text-[#4b4b4b] lg:absolute lg:right-0 lg:top-[calc(min(300px,34vh)*0.3)] lg:mb-0 lg:w-[220px] lg:max-w-none lg:rounded-r-none">
-          <p class="text-[13px]">Time Taken</p>
-          <p class="mt-0.5 text-[24px] font-light leading-tight">{{ timerText() }} <span>Hrs</span></p>
-        </div>
-
-        <div class="my-auto flex flex-col items-center gap-4">
-          <div class="w-fit space-y-3 text-[14px] text-[#4b4b4b]">
-            <p class="grid grid-cols-[150px_auto_auto] items-center gap-2">
-              <span>Correct Answer</span><span aria-hidden="true">-</span>
-              <button type="button" class="font-medium text-[#3e8d99] underline outline-none focus-visible:ring-2 focus-visible:ring-[#61b7c5]/60" (click)="openReview('correct')">View</button>
-            </p>
-            <p class="grid grid-cols-[150px_auto_auto] items-center gap-2">
-              <span>Incorrect Answer</span><span aria-hidden="true">-</span>
-              <button type="button" class="font-medium text-[#3e8d99] underline outline-none focus-visible:ring-2 focus-visible:ring-[#61b7c5]/60" (click)="openReview('incorrect')">View</button>
-            </p>
-          </div>
-
-          <div class="flex flex-wrap items-center justify-center gap-3">
-            @if (canRetest()) {
-              <button
-                type="button"
-                class="h-[38px] min-w-[110px] rounded-full bg-[#61b7c5] px-8 text-[13px] text-white outline-none transition-colors hover:bg-[#489daa] focus-visible:ring-2 focus-visible:ring-[#61b7c5]/60 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-                [disabled]="busy()"
-                (click)="retest()"
-              >{{ busy() ? 'Please wait…' : 'Retest' }}</button>
-            }
-            <button
-              type="button"
-              class="h-[38px] rounded-full bg-[#61b7c5] px-8 text-[13px] text-white outline-none transition-colors hover:bg-[#489daa] focus-visible:ring-2 focus-visible:ring-[#61b7c5]/60 focus-visible:ring-offset-2"
-              (click)="goNextUnit()"
-            >{{ attempt()?.nextSectionId ? 'Go to next unit' : 'Back to course' }}</button>
-          </div>
-
-          @if (actionError()) {
-            <p class="rounded-xl bg-red-50 px-4 py-2 text-center text-[11px] text-red-700" role="alert">{{ actionError() }}</p>
+            <p class="text-[20px] font-semibold">Submitted</p>
           }
         </div>
       </div>
+
+      <dl class="mt-5 grid w-full grid-cols-2 gap-3 text-center sm:grid-cols-4">
+        <div class="rounded-2xl bg-green-50 px-3 py-3 text-green-800">
+          <dt class="text-[11px]">Correct</dt>
+          <dd class="text-[24px] font-semibold">{{ reviewStats()?.correct ?? '–' }}</dd>
+        </div>
+        <div class="rounded-2xl bg-red-50 px-3 py-3 text-red-800">
+          <dt class="text-[11px]">Incorrect</dt>
+          <dd class="text-[24px] font-semibold">{{ reviewStats()?.incorrect ?? '–' }}</dd>
+        </div>
+        <div class="rounded-2xl bg-[#f5f5f5] px-3 py-3 text-[#4b4b4b]">
+          <dt class="text-[11px]">Not Answered</dt>
+          <dd class="text-[24px] font-semibold">{{ reviewStats()?.unanswered ?? '–' }}</dd>
+        </div>
+        <div class="rounded-2xl bg-[#e3f3f6] px-3 py-3 text-[#2b4f57]">
+          <dt class="text-[11px]">Time Taken</dt>
+          <dd class="text-[24px] font-semibold">{{ timerText() }}</dd>
+        </div>
+      </dl>
+
+      <p class="mt-3 text-[12px] text-[#5e6769]">
+        Submitted on {{ attempt()?.submittedAt | date: 'dd/MM/yyyy' }} · Attempt {{ attempt()?.attemptNumber }} of {{ attempt()?.maxAttempts }}
+      </p>
+
+      <div class="mt-5 flex flex-wrap items-center justify-center gap-3">
+        <button
+          type="button"
+          class="h-[38px] rounded-full bg-[#f3f3f3] px-8 text-[13px] text-[#4b4b4b] outline-none transition-colors hover:bg-[#e9e9e9] focus-visible:ring-2 focus-visible:ring-[#61b7c5]/60"
+          (click)="openReview()"
+        >View Summary</button>
+        @if (canRetest()) {
+          <button
+            type="button"
+            class="h-[38px] min-w-[110px] rounded-full bg-[#61b7c5] px-8 text-[13px] text-white outline-none transition-colors hover:bg-[#489daa] focus-visible:ring-2 focus-visible:ring-[#61b7c5]/60 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            [disabled]="busy()"
+            (click)="retest()"
+          >{{ busy() ? 'Please wait…' : 'Retest' }}</button>
+        }
+        <button
+          type="button"
+          class="h-[38px] rounded-full bg-[#61b7c5] px-8 text-[13px] text-white outline-none transition-colors hover:bg-[#489daa] focus-visible:ring-2 focus-visible:ring-[#61b7c5]/60 focus-visible:ring-offset-2"
+          (click)="goNextUnit()"
+        >{{ attempt()?.nextSectionId ? 'Go to next unit' : 'Back to course' }}</button>
+      </div>
+
+      @if (actionError()) {
+        <p class="mt-3 rounded-xl bg-red-50 px-4 py-2 text-center text-[11px] text-red-700" role="alert">{{ actionError() }}</p>
+      }
     </div>
   </section>
 } @else if (!sections().length) {
@@ -196,9 +196,14 @@
 
       <!-- ===== Timer ===== -->
       <div class="rounded-2xl bg-[#f5f5f5] px-6 py-3 lg:col-start-2 lg:row-span-1 lg:row-start-1">
-        <p class="text-[15px] font-medium text-[#4b4b4b]">Timer</p>
-        <p class="text-[28px] font-light leading-tight text-[#4b4b4b]" role="timer" aria-live="off">
-          {{ timerText() }} <span class="text-[20px]">Hrs</span>
+        <p class="text-[15px] font-medium text-[#4b4b4b]">Time Remaining</p>
+        <p
+          class="text-[28px] font-light leading-tight"
+          [class]="timeRunningOut() ? 'text-red-700' : 'text-[#4b4b4b]'"
+          role="timer"
+          aria-live="off"
+        >
+          {{ remainingText() }} <span class="text-[20px]">Hrs</span>
         </p>
       </div>
 
@@ -270,6 +275,24 @@
                 }
               </div>
             }
+
+            @if (!locked()) {
+              <div class="mt-4 flex flex-wrap justify-end gap-3">
+                <button
+                  type="button"
+                  class="h-[33px] rounded-full bg-white px-5 text-[11px] text-[#4b4b4b] outline-none hover:bg-[#fbfbfb] focus-visible:ring-2 focus-visible:ring-[#61b7c5]/60 disabled:cursor-not-allowed disabled:text-[#b4b8b9]"
+                  [disabled]="!hasAnswer(question.id)"
+                  (click)="clearResponse(question)"
+                >Clear Response</button>
+                <button
+                  type="button"
+                  class="h-[33px] rounded-full px-5 text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-[#8b6fd6]/60"
+                  [class]="isMarked(question.id) ? 'bg-[#8b6fd6] text-white' : 'bg-white text-[#6b52b5]'"
+                  [attr.aria-pressed]="isMarked(question.id)"
+                  (click)="toggleMark(question.id)"
+                >{{ isMarked(question.id) ? 'Unmark Review' : 'Mark for Review' }}</button>
+              </div>
+            }
           </article>
         }
       </div>
@@ -285,12 +308,17 @@
           @for (item of palette(); track item.question.id) {
             <button
               type="button"
-              class="grid size-[38px] place-items-center rounded-full text-[14px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#61b7c5] focus-visible:ring-offset-2"
+              class="relative grid size-[38px] place-items-center rounded-full text-[14px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[#61b7c5] focus-visible:ring-offset-2"
               [class]="paletteClass(item)"
               [attr.aria-label]="paletteLabel(item)"
               [attr.aria-current]="item.current ? 'true' : null"
               (click)="goToQuestion(item.index)"
-            >{{ item.index + 1 }}</button>
+            >
+              {{ item.index + 1 }}
+              @if (item.state === 'marked' && item.answered) {
+                <span class="absolute bottom-0 right-0 size-[10px] rounded-full border-2 border-white bg-[#61b7c5]" aria-hidden="true"></span>
+              }
+            </button>
           }
         </div>
         <div class="mt-1 flex shrink-0 items-center justify-center gap-8 text-[#8a9092]">
@@ -304,11 +332,13 @@
       </div>
 
       <!-- ===== Legend ===== -->
-      <div class="rounded-2xl bg-[#f5f5f5] px-6 py-4 lg:col-start-2 lg:row-start-3">
-        <ul class="mx-auto w-fit space-y-2.5 text-[12px] text-[#4b4b4b]">
-          <li class="flex items-center gap-4"><span class="size-[16px] rounded-full bg-[#61b7c5]" aria-hidden="true"></span>Completed</li>
-          <li class="flex items-center gap-4"><span class="size-[16px] rounded-full bg-[#ff5a5a]" aria-hidden="true"></span>Incomplete</li>
-          <li class="flex items-center gap-4"><span class="size-[16px] rounded-full bg-[#ffc94d]" aria-hidden="true"></span>Not Saved</li>
+      <div class="rounded-2xl bg-[#f5f5f5] px-4 py-3 lg:col-start-2 lg:row-start-3">
+        <ul class="grid grid-cols-2 gap-x-3 gap-y-2 text-[11px] text-[#4b4b4b]">
+          <li class="flex items-center gap-2"><span class="size-[14px] shrink-0 rounded-full bg-[#61b7c5]" aria-hidden="true"></span>Answered</li>
+          <li class="flex items-center gap-2"><span class="size-[14px] shrink-0 rounded-full bg-[#ff5a5a]" aria-hidden="true"></span>Not Answered</li>
+          <li class="flex items-center gap-2"><span class="size-[14px] shrink-0 rounded-full bg-[#ffc94d]" aria-hidden="true"></span>Visited</li>
+          <li class="flex items-center gap-2"><span class="size-[14px] shrink-0 rounded-full border border-[#d6d9da] bg-white" aria-hidden="true"></span>Not Visited</li>
+          <li class="col-span-2 flex items-center gap-2"><span class="size-[14px] shrink-0 rounded-full bg-[#8b6fd6]" aria-hidden="true"></span>Marked for Review</li>
         </ul>
       </div>
 
@@ -355,8 +385,8 @@
   </section>
 }
 
-<!-- ===== Review: Correct / Incorrect Answer - View ===== -->
-@if (reviewKind(); as kind) {
+<!-- ===== Review: View Summary ===== -->
+@if (reviewFilter(); as filter) {
   <div class="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4 print:hidden" (click)="closeReview()">
     <div
       class="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl bg-white shadow-xl"
@@ -368,14 +398,25 @@
       (click)="$event.stopPropagation()"
     >
       <div class="flex items-center justify-between gap-4 border-b border-[#eee] px-6 py-4">
-        <h2 id="review-title" class="text-[16px] font-semibold text-[#414749]">
-          {{ kind === 'correct' ? 'Correct answers' : 'Incorrect answers' }}
-          @if (review()) { <span class="font-normal text-[#6d7476]">({{ reviewQuestions().length }})</span> }
-        </h2>
+        <h2 id="review-title" class="text-[16px] font-semibold text-[#414749]">Quiz Summary</h2>
         <button type="button" class="grid size-8 place-items-center rounded-full bg-[#f3f3f3] text-[#4b4b4b] outline-none hover:bg-[#e9e9e9] focus-visible:ring-2 focus-visible:ring-[#61b7c5]/60" aria-label="Close" (click)="closeReview()">
           <svg viewBox="0 0 20 20" class="size-3.5 fill-none stroke-current" stroke-width="2.2" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke-linecap="round" /></svg>
         </button>
       </div>
+
+      @if (review()) {
+        <div class="flex flex-wrap gap-2 px-6 pt-4" role="group" aria-label="Filter questions">
+          @for (tab of reviewTabs(); track tab.key) {
+            <button
+              type="button"
+              class="h-8 rounded-full px-5 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-[#61b7c5]/60"
+              [class]="filter === tab.key ? 'bg-[#61b7c5] text-white' : 'bg-[#f3f3f3] text-[#4b4b4b]'"
+              [attr.aria-pressed]="filter === tab.key"
+              (click)="setReviewFilter(tab.key)"
+            >{{ tab.label }} ({{ tab.count }})</button>
+          }
+        </div>
+      }
 
       <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
         @if (reviewLoading()) {
@@ -384,24 +425,33 @@
           <p class="rounded-xl bg-red-50 px-4 py-3 text-center text-[12px] text-red-700" role="alert">{{ reviewError() }}</p>
         } @else if (!reviewQuestions().length) {
           <p class="py-8 text-center text-[12px] text-[#6d7476]">
-            {{ kind === 'correct' ? 'No correct answers.' : 'No incorrect answers. Well done!' }}
+            {{ filter === 'correct' ? 'No correct answers.' : filter === 'incorrect' ? 'No incorrect answers.' : 'No questions.' }}
           </p>
         } @else {
           @for (item of reviewQuestions(); track item.question.id) {
             <article class="rounded-xl bg-[#f5f5f5] p-4">
-              <p class="text-[10px] text-[#6d7476]">Question {{ item.number }} · {{ item.question.sectionName }}</p>
+              <div class="flex items-center justify-between gap-3">
+                <p class="text-[10px] text-[#6d7476]">Question {{ item.number }} · {{ item.question.sectionName }}</p>
+                <span
+                  class="shrink-0 rounded-full px-3 py-1 text-[10px] font-semibold"
+                  [class]="item.question.correct ? 'bg-green-100 text-green-800' : item.question.answered ? 'bg-red-100 text-red-800' : 'bg-white text-[#6d7476]'"
+                >{{ item.question.correct ? '✓ Correct' : item.question.answered ? '✕ Incorrect' : 'Not Answered' }}</span>
+              </div>
               <p class="mt-1 whitespace-pre-line break-words text-[14px] text-[#4b4b4b]">{{ item.question.text }}</p>
 
               @if (item.question.type === 'SHORT_TEXT') {
                 <dl class="mt-3 space-y-2 text-[12px]">
-                  <div class="rounded-lg bg-white px-4 py-2.5">
-                    <dt class="text-[10px] text-[#6d7476]">Your answer</dt>
-                    <dd class="text-[#4b4b4b]">{{ item.question.answered ? item.question.givenText : 'Not answered' }}</dd>
+                  <div
+                    class="rounded-lg px-4 py-2.5"
+                    [class]="item.question.correct ? 'bg-green-50 text-green-800' : item.question.answered ? 'bg-red-50 text-red-800' : 'bg-white text-[#4b4b4b]'"
+                  >
+                    <dt class="text-[10px]">Your answer</dt>
+                    <dd>{{ item.question.answered ? item.question.givenText : 'Not answered' }}</dd>
                   </div>
                   @if (item.question.expectedAnswer) {
-                    <div class="rounded-lg bg-[#e3f3f6] px-4 py-2.5">
-                      <dt class="text-[10px] text-[#2f6f7b]">Correct answer</dt>
-                      <dd class="text-[#2b4f57]">{{ item.question.expectedAnswer }}</dd>
+                    <div class="rounded-lg bg-green-50 px-4 py-2.5 text-green-800">
+                      <dt class="text-[10px]">Correct answer</dt>
+                      <dd>{{ item.question.expectedAnswer }}</dd>
                     </div>
                   }
                 </dl>
@@ -410,24 +460,21 @@
                   @for (option of item.question.options; track option.id) {
                     <li
                       class="flex items-center justify-between gap-3 rounded-lg px-4 py-2.5"
-                      [class]="option.correct ? 'bg-[#e3f3f6] text-[#2b4f57]' : option.selected ? 'bg-red-50 text-red-800' : 'bg-white text-[#4b4b4b]'"
+                      [class]="option.correct ? 'bg-green-50 text-green-800' : option.selected ? 'bg-red-50 text-red-800' : 'bg-white text-[#4b4b4b]'"
                     >
                       <span class="min-w-0 break-words">{{ option.text }}</span>
                       <span class="shrink-0 text-[10px] font-medium">
-                        @if (option.correct && option.selected) { Your answer · Correct }
-                        @else if (option.correct) { Correct answer }
-                        @else if (option.selected) { Your answer }
+                        @if (option.correct && option.selected) { ✓ Your answer (Correct) }
+                        @else if (option.correct) { ✓ Correct answer }
+                        @else if (option.selected) { ✕ Your answer (Wrong) }
                       </span>
                     </li>
                   }
                 </ul>
-                @if (!item.question.answered) {
-                  <p class="mt-2 text-[11px] text-[#6d7476]">Not answered</p>
-                }
               }
 
               @if (item.question.feedback) {
-                <p class="mt-3 rounded-lg bg-white px-4 py-2.5 text-[11px] text-[#5e6769]">{{ item.question.feedback }}</p>
+                <p class="mt-3 rounded-lg bg-white px-4 py-2.5 text-[11px] text-[#5e6769]"><strong>Feedback:</strong> {{ item.question.feedback }}</p>
               }
             </article>
           }
@@ -451,7 +498,7 @@
       (click)="$event.stopPropagation()"
     >
       <h2 id="quiz-confirm-title" class="text-[16px] font-semibold text-[#414749]">
-        {{ kind === 'section' ? 'Submit this section?' : 'Finish the quiz?' }}
+        {{ kind === 'section' ? 'Submit this section?' : 'Ready to submit your quiz?' }}
       </h2>
       <p id="quiz-confirm-text" class="mt-2 text-[12px] leading-5 text-[#6d7476]">
         @if (kind === 'section') {
@@ -460,18 +507,33 @@
           }
           After you submit, the answers of this section can't be changed.
         } @else {
-          @if (unansweredTotal() > 0) {
-            You have {{ unansweredTotal() }} of {{ totalQuestions() }} {{ totalQuestions() === 1 ? 'question' : 'questions' }} unanswered.
-          }
-          After you finish, you can't change any answer.
+          Please check the summary below. Once you submit, you won't be able to change your answers.
         }
       </p>
+      @if (kind === 'finish') {
+        <dl class="mt-4 space-y-2 rounded-xl bg-[#f5f5f5] px-4 py-3 text-[12px] text-[#4b4b4b]">
+          <div class="flex justify-between"><dt>Total questions</dt><dd class="font-semibold">{{ totalQuestions() }}</dd></div>
+          <div class="flex justify-between"><dt>Answered</dt><dd class="font-semibold">{{ totalQuestions() - unansweredTotal() }}</dd></div>
+          <div class="flex justify-between"><dt>Not Answered</dt><dd class="font-semibold">{{ unansweredTotal() }}</dd></div>
+          <div class="flex justify-between"><dt>Marked for Review</dt><dd class="font-semibold">{{ markedTotal() }}</dd></div>
+        </dl>
+      }
       <div class="mt-6 flex justify-end gap-3">
-        <button type="button" class="h-8 rounded-full bg-[#f3f3f3] px-5 text-[11px] text-[#4b4b4b] outline-none hover:bg-[#e9e9e9] focus-visible:ring-2 focus-visible:ring-[#61b7c5]/60 disabled:opacity-60" [disabled]="busy()" (click)="closeConfirm()">Cancel</button>
+        <button type="button" class="h-8 rounded-full bg-[#f3f3f3] px-5 text-[11px] text-[#4b4b4b] outline-none hover:bg-[#e9e9e9] focus-visible:ring-2 focus-visible:ring-[#61b7c5]/60 disabled:opacity-60" [disabled]="busy()" (click)="closeConfirm()">{{ kind === 'section' ? 'Cancel' : 'Back to Quiz' }}</button>
         <button type="button" class="h-8 rounded-full bg-[#61b7c5] px-5 text-[11px] font-medium text-white outline-none hover:bg-[#489daa] focus-visible:ring-2 focus-visible:ring-[#61b7c5]/60 focus-visible:ring-offset-2 disabled:opacity-60" [disabled]="busy()" (click)="confirmAction()">
-          {{ busy() ? 'Please wait…' : kind === 'section' ? 'Submit Section' : 'Finish' }}
+          {{ kind === 'finish' ? 'Submit Quiz' : busy() ? 'Please wait…' : 'Submit Section' }}
         </button>
       </div>
+    </div>
+  </div>
+}
+
+<!-- ===== Submitting loader ===== -->
+@if (submitting()) {
+  <div class="fixed inset-0 z-50 grid place-items-center bg-white/90" role="status" aria-live="assertive">
+    <div class="flex flex-col items-center gap-3">
+      <span class="size-10 animate-spin rounded-full border-4 border-[#e3f3f6] border-t-[#61b7c5]" aria-hidden="true"></span>
+      <p class="text-[13px] text-[#4b4b4b]">{{ timeUp() ? 'Time is up. Submitting your quiz…' : 'Submitting your quiz…' }}</p>
     </div>
   </div>
 }

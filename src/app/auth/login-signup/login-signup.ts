@@ -316,7 +316,8 @@ export class LoginSignup {
   protected readonly forgotForm = new FormGroup({
     email: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, strictEmailValidator, Validators.maxLength(254)],
+      // 100 = the backend / database limit for an email
+      validators: [Validators.required, strictEmailValidator, Validators.maxLength(100)],
     }),
   });
 
@@ -1110,7 +1111,7 @@ export class LoginSignup {
 
   private handleForgotError(error: unknown): void {
     if (error instanceof TimeoutError) {
-      this.forgotError.set('We could not complete your request. Please try again.');
+      this.forgotError.set('The server did not respond in time. Please check your connection and try again.');
       return;
     }
 

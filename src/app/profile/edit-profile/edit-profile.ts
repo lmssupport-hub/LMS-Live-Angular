@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   ChangeDetectionStrategy,
@@ -32,7 +32,7 @@ import { ProfileData, ProfileService, ProfileTarget, ProfileUpdate } from '../..
 /* -------------------------------------------------------------------------- */
 
 const LIMITS = {
-  name: 100,
+  name: 50,
   email: 100,
   organization: 100,
   department: 100,
@@ -101,16 +101,16 @@ const SINGAPORE_STATES = [
 ];
 
 const GERMANY_STATES = [
-  'Baden-Württemberg', 'Bavaria', 'Berlin', 'Brandenburg', 'Bremen', 'Hamburg', 'Hesse',
+  'Baden-Wurttemberg', 'Bavaria', 'Berlin', 'Brandenburg', 'Bremen', 'Hamburg', 'Hesse',
   'Lower Saxony', 'Mecklenburg-Vorpommern', 'North Rhine-Westphalia', 'Rhineland-Palatinate',
   'Saarland', 'Saxony', 'Saxony-Anhalt', 'Schleswig-Holstein', 'Thuringia',
 ];
 
 const FRANCE_STATES = [
-  'Auvergne-Rhône-Alpes', 'Bourgogne-Franche-Comté', 'Brittany', 'Centre-Val de Loire', 'Corsica',
-  'Grand Est', 'Hauts-de-France', 'Île-de-France', 'Normandy', 'Nouvelle-Aquitaine', 'Occitanie',
-  'Pays de la Loire', "Provence-Alpes-Côte d'Azur", 'Guadeloupe', 'Martinique', 'French Guiana',
-  'Réunion', 'Mayotte',
+  'Auvergne-Rhone-Alpes', 'Bourgogne-Franche-Comte', 'Brittany', 'Centre-Val de Loire', 'Corsica',
+  'Grand Est', 'Hauts-de-France', 'Ile-de-France', 'Normandy', 'Nouvelle-Aquitaine', 'Occitanie',
+  'Pays de la Loire', "Provence-Alpes-Cote d'Azur", 'Guadeloupe', 'Martinique', 'French Guiana',
+  'Reunion', 'Mayotte',
 ];
 
 const JAPAN_STATES = [
@@ -143,6 +143,47 @@ const COUNTRIES: Readonly<Record<string, { code: string; states: string[] }>> = 
   China: { code: '+86', states: CHINA_STATES },
 };
 
+/**
+ * Every country shown in the Country dropdown (UN member states plus a few widely listed others).
+ * Countries that also appear in COUNTRIES keep their State dropdown and suggested dial code;
+ * the rest get the free-text State box, exactly like before.
+ * Names must stay identical to the COUNTRIES keys (e.g. 'United States', not 'USA').
+ */
+const ALL_COUNTRY_NAMES: readonly string[] = [
+  'Afghanistan', 'Albania', 'Algeria', 'Andorra', 'Angola', 'Antigua and Barbuda', 'Argentina',
+  'Armenia', 'Australia', 'Austria', 'Azerbaijan', 'Bahamas', 'Bahrain', 'Bangladesh', 'Barbados',
+  'Belarus', 'Belgium', 'Belize', 'Benin', 'Bhutan', 'Bolivia', 'Bosnia and Herzegovina', 'Botswana',
+  'Brazil', 'Brunei', 'Bulgaria', 'Burkina Faso', 'Burundi', 'Cabo Verde', 'Cambodia', 'Cameroon',
+  'Canada', 'Central African Republic', 'Chad', 'Chile', 'China', 'Colombia', 'Comoros', 'Congo',
+  'Costa Rica', "Cote d'Ivoire", 'Croatia', 'Cuba', 'Cyprus', 'Czechia',
+  'Democratic Republic of the Congo', 'Denmark', 'Djibouti', 'Dominica', 'Dominican Republic',
+  'Ecuador', 'Egypt', 'El Salvador', 'Equatorial Guinea', 'Eritrea', 'Estonia', 'Eswatini',
+  'Ethiopia', 'Fiji', 'Finland', 'France', 'Gabon', 'Gambia', 'Georgia', 'Germany', 'Ghana', 'Greece',
+  'Grenada', 'Guatemala', 'Guinea', 'Guinea-Bissau', 'Guyana', 'Haiti', 'Honduras', 'Hungary',
+  'Iceland', 'India', 'Indonesia', 'Iran', 'Iraq', 'Ireland', 'Israel', 'Italy', 'Jamaica', 'Japan',
+  'Jordan', 'Kazakhstan', 'Kenya', 'Kiribati', 'Kosovo', 'Kuwait', 'Kyrgyzstan', 'Laos', 'Latvia',
+  'Lebanon', 'Lesotho', 'Liberia', 'Libya', 'Liechtenstein', 'Lithuania', 'Luxembourg', 'Madagascar',
+  'Malawi', 'Malaysia', 'Maldives', 'Mali', 'Malta', 'Marshall Islands', 'Mauritania', 'Mauritius',
+  'Mexico', 'Micronesia', 'Moldova', 'Monaco', 'Mongolia', 'Montenegro', 'Morocco', 'Mozambique',
+  'Myanmar', 'Namibia', 'Nauru', 'Nepal', 'Netherlands', 'New Zealand', 'Nicaragua', 'Niger',
+  'Nigeria', 'North Korea', 'North Macedonia', 'Norway', 'Oman', 'Pakistan', 'Palau', 'Palestine',
+  'Panama', 'Papua New Guinea', 'Paraguay', 'Peru', 'Philippines', 'Poland', 'Portugal', 'Qatar',
+  'Romania', 'Russia', 'Rwanda', 'Saint Kitts and Nevis', 'Saint Lucia',
+  'Saint Vincent and the Grenadines', 'Samoa', 'San Marino', 'Sao Tome and Principe', 'Saudi Arabia',
+  'Senegal', 'Serbia', 'Seychelles', 'Sierra Leone', 'Singapore', 'Slovakia', 'Slovenia',
+  'Solomon Islands', 'Somalia', 'South Africa', 'South Korea', 'South Sudan', 'Spain', 'Sri Lanka',
+  'Sudan', 'Suriname', 'Sweden', 'Switzerland', 'Syria', 'Taiwan', 'Tajikistan', 'Tanzania',
+  'Thailand', 'Timor-Leste', 'Togo', 'Tonga', 'Trinidad and Tobago', 'Tunisia', 'Turkey',
+  'Turkmenistan', 'Tuvalu', 'Uganda', 'Ukraine', 'United Arab Emirates', 'United Kingdom',
+  'United States', 'Uruguay', 'Uzbekistan', 'Vanuatu', 'Vatican City', 'Venezuela', 'Vietnam',
+  'Yemen', 'Zambia', 'Zimbabwe',
+];
+
+/** Country dropdown list: all countries (plus any COUNTRIES key, so none can go missing), A to Z. */
+const COUNTRY_OPTIONS: readonly string[] = [
+  ...new Set([...ALL_COUNTRY_NAMES, ...Object.keys(COUNTRIES)]),
+].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
+
 /** Postal code format per country. Countries without a rule here use GENERIC_POSTAL_PATTERN. */
 const POSTAL_RULES: Readonly<Record<string, { pattern: RegExp; example: string }>> = {
   India: { pattern: /^[1-9][0-9]{5}$/, example: '600001' },
@@ -162,8 +203,18 @@ const GENERIC_POSTAL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 -]*$/;
 interface TimeZoneOption {
   value: string;
   label: string;
-  /** Lower-case text the search box looks through (label, IANA id, country / city words, UTC offset). */
-  search: string;
+  /** "(UTC+05:30)" part of the label; empty when the offset is unknown. */
+  offsetPrefix: string;
+  /** City names this zone covers (used by the city search). Empty for non-city zones such as UTC. */
+  cities: readonly string[];
+}
+
+/** One row of the Time Zone list. With no search it is a whole zone; while searching it is one matching city. */
+interface TimeZoneRow {
+  /** Unique key for @for tracking (several cities can share one zone). */
+  key: string;
+  value: string;
+  label: string;
 }
 
 /** Old IANA names that browsers may still return -> the current name we store. */
@@ -174,68 +225,27 @@ const TIME_ZONE_PLACE_OVERRIDES: Readonly<Record<string, string>> = {
   'Asia/Kolkata': 'Chennai, Kolkata',
 };
 
-/** Extra words the Time Zone search understands (country names etc.), e.g. typing "india" finds Chennai, Kolkata. */
-const TIME_ZONE_KEYWORDS: Readonly<Record<string, string>> = {
-  'Asia/Kolkata': 'india indian standard time ist calcutta mumbai new delhi delhi bangalore bengaluru hyderabad pune chennai',
-  'Asia/Dubai': 'united arab emirates uae abu dhabi dubai sharjah',
-  'Asia/Singapore': 'singapore',
-  'Europe/London': 'united kingdom uk great britain england scotland wales gmt bst',
-  'Europe/Berlin': 'germany deutschland',
-  'Europe/Paris': 'france',
-  'Asia/Tokyo': 'japan',
-  'Asia/Shanghai': 'china beijing',
-  'Asia/Hong_Kong': 'hong kong china',
-  'Australia/Sydney': 'australia new south wales canberra',
-  'Australia/Melbourne': 'australia victoria',
-  'Australia/Brisbane': 'australia queensland',
-  'Australia/Perth': 'australia western australia',
-  'Australia/Adelaide': 'australia south australia',
-  'Australia/Darwin': 'australia northern territory',
-  'Australia/Hobart': 'australia tasmania',
-  'America/New_York': 'united states usa us america eastern est edt',
-  'America/Chicago': 'united states usa us america central cst cdt',
-  'America/Denver': 'united states usa us america mountain mst mdt',
-  'America/Phoenix': 'united states usa us america arizona mst',
-  'America/Los_Angeles': 'united states usa us america pacific pst pdt california',
-  'America/Anchorage': 'united states usa us america alaska',
-  'Pacific/Honolulu': 'united states usa us america hawaii',
-  'America/Toronto': 'canada ontario eastern',
-  'America/Vancouver': 'canada british columbia pacific',
-  'America/Edmonton': 'canada alberta mountain',
-  'America/Winnipeg': 'canada manitoba central',
-  'America/Halifax': 'canada nova scotia atlantic',
-  'America/Sao_Paulo': 'brazil brasil',
-  'America/Mexico_City': 'mexico',
-  'America/Argentina/Buenos_Aires': 'argentina',
-  'Pacific/Auckland': 'new zealand',
-  'Asia/Karachi': 'pakistan',
-  'Asia/Dhaka': 'bangladesh',
-  'Asia/Colombo': 'sri lanka',
-  'Asia/Kathmandu': 'nepal',
-  'Asia/Thimphu': 'bhutan',
-  'Asia/Seoul': 'south korea korea',
-  'Asia/Bangkok': 'thailand',
-  'Asia/Jakarta': 'indonesia',
-  'Asia/Kuala_Lumpur': 'malaysia',
-  'Asia/Manila': 'philippines',
-  'Asia/Ho_Chi_Minh': 'vietnam',
-  'Asia/Riyadh': 'saudi arabia',
-  'Asia/Qatar': 'qatar',
-  'Asia/Kuwait': 'kuwait',
-  'Asia/Tehran': 'iran',
-  'Asia/Jerusalem': 'israel',
-  'Europe/Istanbul': 'turkey turkiye',
-  'Europe/Moscow': 'russia',
-  'Europe/Rome': 'italy',
-  'Europe/Madrid': 'spain',
-  'Europe/Amsterdam': 'netherlands holland',
-  'Europe/Dublin': 'ireland',
-  'Europe/Zurich': 'switzerland',
-  'Europe/Stockholm': 'sweden',
-  'Africa/Cairo': 'egypt',
-  'Africa/Johannesburg': 'south africa',
-  'Africa/Lagos': 'nigeria',
-  'Africa/Nairobi': 'kenya',
+/**
+ * Well-known cities that do not have their own IANA id but use the given zone,
+ * so the city search can find them (e.g. typing "New Delhi" finds Asia/Kolkata).
+ * Only city names belong here - no countries, abbreviations or offsets.
+ */
+const TIME_ZONE_EXTRA_CITIES: Readonly<Record<string, readonly string[]>> = {
+  'Asia/Kolkata': [
+    'New Delhi', 'Delhi', 'Mumbai', 'Bengaluru', 'Bangalore', 'Hyderabad', 'Pune', 'Ahmedabad',
+    'Coimbatore', 'Madurai', 'Calcutta',
+  ],
+  'Asia/Dubai': ['Abu Dhabi', 'Sharjah'],
+  'Asia/Shanghai': ['Beijing', 'Guangzhou', 'Shenzhen'],
+  'Asia/Tokyo': ['Osaka', 'Kyoto', 'Yokohama'],
+  'Europe/London': ['Manchester', 'Birmingham', 'Edinburgh', 'Glasgow'],
+  'Europe/Berlin': ['Munich', 'Frankfurt', 'Hamburg', 'Cologne'],
+  'Europe/Paris': ['Lyon', 'Marseille', 'Toulouse'],
+  'Australia/Sydney': ['Canberra'],
+  'America/New_York': ['Washington', 'Boston', 'Philadelphia', 'Miami', 'Atlanta'],
+  'America/Chicago': ['Dallas', 'Houston', 'Austin'],
+  'America/Los_Angeles': ['San Francisco', 'San Diego', 'Seattle', 'Las Vegas'],
+  'America/Toronto': ['Ottawa', 'Montreal'],
 };
 
 function offsetOf(zone: string): { minutes: number; text: string } | null {
@@ -257,6 +267,17 @@ function offsetOf(zone: string): { minutes: number; text: string } | null {
   }
 }
 
+/** City names for a zone: the place shown in its label (split on commas) + any extra well-known cities. */
+function citiesOf(zone: string, place: string): string[] {
+  // "UTC", "Etc/GMT+5" etc. are not cities.
+  if (!zone.includes('/') || zone.startsWith('Etc/')) return [];
+  const names = [
+    ...place.split(',').map((name) => name.trim()),
+    ...(TIME_ZONE_EXTRA_CITIES[zone] ?? []),
+  ].filter(Boolean);
+  return [...new Set(names)];
+}
+
 function buildTimeZoneOptions(): TimeZoneOption[] {
   const ids =
     typeof Intl.supportedValuesOf === 'function'
@@ -269,21 +290,56 @@ function buildTimeZoneOptions(): TimeZoneOption[] {
     .map((value) => {
       const offset = offsetOf(value);
       const place = TIME_ZONE_PLACE_OVERRIDES[value] ?? (value.split('/').pop() ?? value).replaceAll('_', ' ');
-      const label = offset ? `(UTC${offset.text}) ${place}` : place;
-      const offsetWords = offset
-        ? `utc${offset.text} gmt${offset.text} ${offset.text} ${offset.text.replace(/^([+-])0/, '$1')}`
-        : '';
-      const search = `${label} ${value.replaceAll('_', ' ')} ${TIME_ZONE_KEYWORDS[value] ?? ''} ${offsetWords}`.toLowerCase();
-      return { value, label, search, minutes: offset?.minutes ?? 0 };
+      const offsetPrefix = offset ? `(UTC${offset.text})` : '';
+      const label = offsetPrefix ? `${offsetPrefix} ${place}` : place;
+      return { value, label, offsetPrefix, cities: citiesOf(value, place), minutes: offset?.minutes ?? 0 };
     })
     .sort((a, b) => a.minutes - b.minutes || a.label.localeCompare(b.label))
-    .map(({ value, label, search }) => ({ value, label, search }));
+    .map(({ value, label, offsetPrefix, cities }) => ({ value, label, offsetPrefix, cities }));
 }
 
 const TIME_ZONE_OPTIONS: TimeZoneOption[] = buildTimeZoneOptions();
 const TIME_ZONE_LABELS: ReadonlyMap<string, string> = new Map(
   TIME_ZONE_OPTIONS.map((option) => [option.value, option.label]),
 );
+
+/** The full Time Zone list (shown when the search box is empty). */
+const ALL_TIME_ZONE_ROWS: TimeZoneRow[] = TIME_ZONE_OPTIONS.map((option) => ({
+  key: option.value,
+  value: option.value,
+  label: option.label,
+}));
+
+/**
+ * City search for the Time Zone dropdown: returns one row per city whose name contains the query.
+ * Cities that start with the text come first, then cities where a later word starts with it,
+ * then cities that only contain it; within each group the UTC-offset order is kept.
+ */
+function searchTimeZonesByCity(options: readonly TimeZoneOption[], rawQuery: string): TimeZoneRow[] {
+  const query = rawQuery.replace(/[_\s]+/g, ' ').trim();
+  if (!query) return ALL_TIME_ZONE_ROWS;
+
+  const matches: { rank: number; order: number; row: TimeZoneRow }[] = [];
+  options.forEach((option, order) => {
+    for (const city of option.cities) {
+      const text = city.toLowerCase();
+      const at = text.indexOf(query);
+      if (at < 0) continue;
+      const rank = at === 0 ? 0 : text.split(/[\s-]+/).some((word) => word.startsWith(query)) ? 1 : 2;
+      matches.push({
+        rank,
+        order,
+        row: {
+          key: `${option.value}|${city}`,
+          value: option.value,
+          label: option.offsetPrefix ? `${option.offsetPrefix} ${city}` : city,
+        },
+      });
+    }
+  });
+
+  return matches.sort((a, b) => a.rank - b.rank || a.order - b.order).map((match) => match.row);
+}
 
 /** Search helper: names that start with the text come first, then names that only contain it. */
 function filterAndRank(items: readonly string[], query: string): string[] {
@@ -296,6 +352,13 @@ function filterAndRank(items: readonly string[], query: string): string[] {
     else if (text.includes(query)) contains.push(item);
   }
   return [...starts, ...contains];
+}
+
+/** State and City matches stay alphabetically sorted even when the search is partial. */
+function filterAlphabetically(items: readonly string[], query: string): string[] {
+  return items
+    .filter((item) => item.toLocaleLowerCase().includes(query))
+    .sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
 }
 
 type ProfileField =
@@ -318,10 +381,10 @@ type ProfileField =
 type RestrictedField = 'firstName' | 'lastName' | 'phoneNumber';
 
 /** The four fields that use the custom (course-modal style) dropdown. */
-type DropdownName = 'timeZone' | 'country' | 'state' | 'countryCode';
+type DropdownName = 'timeZone' | 'country' | 'state' | 'city' | 'countryCode';
 
 /** The dropdowns that have a search box. */
-type SearchableDropdown = 'timeZone' | 'country' | 'state';
+type SearchableDropdown = 'timeZone' | 'country' | 'state' | 'city';
 
 const FIELD_LABELS: Readonly<Record<ProfileField, string>> = {
   firstName: 'First Name',
@@ -413,6 +476,7 @@ const safeServerMessage = (error: HttpErrorResponse, fallback: string): string =
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EditProfile implements OnInit {
+  private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
   private readonly tokenStorage = inject(TokenStorageService);
   private readonly profileService = inject(ProfileService);
@@ -423,7 +487,7 @@ export class EditProfile implements OnInit {
 
   /* ---- Template-facing constants ---- */
   protected readonly limits = LIMITS;
-  protected readonly countryOptions = Object.keys(COUNTRIES);
+  protected readonly countryOptions = COUNTRY_OPTIONS;
   protected readonly timeZones: TimeZoneOption[] = TIME_ZONE_OPTIONS;
   protected readonly countryCodeOptions = signal(Object.keys(PHONE_LENGTHS_BY_COUNTRY_CODE));
 
@@ -434,6 +498,7 @@ export class EditProfile implements OnInit {
   protected readonly saveSuccess = signal('');
   protected readonly pictureError = signal('');
   protected readonly stateOptions = signal<string[]>([]);
+  protected readonly cityOptions = signal<string[]>([]);
   protected readonly profilePicturePreview = signal<string | null>(null);
   protected readonly backgroundPicturePreview = signal<string | null>(null);
   protected readonly initials = signal('?');
@@ -450,13 +515,37 @@ export class EditProfile implements OnInit {
 
   private readonly searchQuery = computed(() => this.dropdownSearch().trim().toLowerCase());
 
-  protected readonly filteredTimeZones = computed(() => {
-    const query = this.searchQuery();
-    if (!query) return this.timeZones;
-    return this.timeZones.filter((zone) => zone.search.includes(query));
-  });
+  private filterPlaces(options: readonly string[]): string[] {
+    const query = this.dropdownSearch().trim();
+    const matches = filterAlphabetically(options, query);
+    if (query && !options.some((option) => option.toLocaleLowerCase() === query.toLocaleLowerCase())) {
+      return [...matches, query];
+    }
+    return matches;
+  }
+
+  /**
+   * Time Zone list: the full list when the search box is empty, otherwise ONLY the cities
+   * whose name contains the typed text (one row per matching city).
+   */
+  protected readonly filteredTimeZones = computed<TimeZoneRow[]>(() =>
+    searchTimeZonesByCity(this.timeZones, this.searchQuery()),
+  );
   protected readonly filteredCountries = computed(() => filterAndRank(this.countryOptions, this.searchQuery()));
-  protected readonly filteredStates = computed(() => filterAndRank(this.stateOptions(), this.searchQuery()));
+  protected readonly filteredStates = computed(() => this.filterPlaces(this.stateOptions()));
+  protected readonly filteredCities = computed(() => this.filterPlaces(this.cityOptions()));
+
+  /* ---- Save button: disabled until something differs from the loaded / last saved profile ---- */
+  /** Form values as last loaded or saved (JSON of getRawValue()). */
+  private readonly savedValues = signal('');
+  /** Current form values (JSON of getRawValue()), refreshed on every change. */
+  private readonly currentValues = signal('');
+  /** True while a newly picked profile / background picture is waiting to be saved. */
+  private readonly pictureChanged = signal(false);
+  /** Save is enabled only when at least one field (or a picture) has been changed. */
+  protected readonly hasChanges = computed(
+    () => this.pictureChanged() || this.currentValues() !== this.savedValues(),
+  );
 
   /** Pictures picked but not saved yet - they are uploaded only when Save is clicked, dropped on Cancel. */
   private pendingProfilePicture: File | null = null;
@@ -554,6 +643,8 @@ export class EditProfile implements OnInit {
   });
 
   private lastLoaded: ProfileData | null = null;
+  private stateRequestVersion = 0;
+  private cityRequestVersion = 0;
 
   /**
    * Organization is changed by admin / super admin / instructor (and by an admin from All Users).
@@ -591,6 +682,14 @@ export class EditProfile implements OnInit {
       postal.updateValueAndValidity();
       if (postal.value) postal.markAsTouched();
     });
+
+    // Save button: start with "no changes", then track every edit against the saved values.
+    const initialValues = JSON.stringify(this.form.getRawValue());
+    this.savedValues.set(initialValues);
+    this.currentValues.set(initialValues);
+    this.form.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.currentValues.set(JSON.stringify(this.form.getRawValue())));
 
     // Keep the avatar initials in sync with the name inputs.
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.updateInitials());
@@ -671,6 +770,7 @@ export class EditProfile implements OnInit {
 
     // Choosing a country refreshes the state list / suggested dial code (was the native select's (change) handler).
     if (name === 'country') this.onCountryChanged();
+    if (name === 'state') this.onStateChanged();
   }
 
   /** Time zone shown as "(UTC+05:30) Chennai, Kolkata"; the stored value stays the IANA id. */
@@ -725,8 +825,10 @@ export class EditProfile implements OnInit {
         return this.filteredTimeZones().map((zone) => zone.value);
       case 'country':
         return this.filteredCountries();
-      default:
+      case 'state':
         return this.filteredStates();
+      default:
+        return this.filteredCities();
     }
   }
 
@@ -842,10 +944,17 @@ export class EditProfile implements OnInit {
     this.form.controls.postalCode.updateValueAndValidity({ emitEvent: false });
     this.form.updateValueAndValidity();
 
-    this.stateOptions.set(COUNTRIES[profile.country ?? '']?.states ?? []);
+    this.stateOptions.set([]);
+    this.cityOptions.set([]);
+    if (profile.country) this.loadStates(profile.country, profile.state ?? '', profile.city ?? '');
     this.profilePicturePreview.set(profile.profilePictureUrl);
     this.backgroundPicturePreview.set(profile.backgroundPictureUrl);
     this.updateInitials();
+
+    // The loaded / saved values become the new "unchanged" state, so Save is disabled again.
+    const loadedValues = JSON.stringify(this.form.getRawValue());
+    this.savedValues.set(loadedValues);
+    this.currentValues.set(loadedValues);
   }
 
   private updateInitials(): void {
@@ -859,14 +968,96 @@ export class EditProfile implements OnInit {
 
   protected onCountryChanged(): void {
     const country = this.form.controls.country.value;
-    this.stateOptions.set(COUNTRIES[country]?.states ?? []);
+    this.stateOptions.set([]);
+    this.cityOptions.set([]);
     this.form.controls.state.setValue('');
+    this.form.controls.city.setValue('');
 
     // Only suggest a dial code when none is chosen yet; never overwrite the user's own code.
     const dialCode = COUNTRIES[country]?.code;
     if (dialCode && !this.form.controls.countryCode.value) {
       this.form.controls.countryCode.setValue(dialCode);
     }
+
+    if (country) this.loadStates(country);
+  }
+
+  /** Loads the complete state/province list for the selected country. */
+  private loadStates(country: string, selectedState = '', selectedCity = ''): void {
+    const requestVersion = ++this.stateRequestVersion;
+    ++this.cityRequestVersion;
+    this.http
+      .post<{ data?: Array<string | { name?: string }> | { states?: Array<string | { name?: string }> } }>(
+        'https://countriesnow.space/api/v0.1/countries/states',
+        { country },
+      )
+      .pipe(
+        catchError(() => of({ data: COUNTRIES[country]?.states ?? [] })),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((response) => {
+        if (requestVersion !== this.stateRequestVersion || this.form.controls.country.value !== country) return;
+        const payload = response.data;
+        const stateRows = Array.isArray(payload)
+          ? payload
+          : payload && typeof payload === 'object' && 'states' in payload && Array.isArray(payload.states)
+            ? payload.states
+            : [];
+        const states = stateRows
+          .map((item) => typeof item === 'string' ? item : item.name ?? '')
+          .filter(Boolean)
+          .sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
+        const availableStates = states.length ? states : [...(COUNTRIES[country]?.states ?? [])];
+        this.stateOptions.set(availableStates);
+
+        const matchedState = availableStates.find(
+          (state) => state.toLowerCase() === selectedState.toLowerCase(),
+        );
+        if (selectedState && matchedState) {
+          this.form.controls.state.setValue(matchedState, { emitEvent: false });
+          this.loadCities(country, matchedState, selectedCity);
+        } else if (selectedState) {
+          // Preserve a previously saved value if the provider does not list that region.
+          this.form.controls.state.setValue(selectedState, { emitEvent: false });
+          this.loadCities(country, selectedState, selectedCity);
+        }
+      });
+  }
+
+  /** Loads cities for the selected country and state/province. */
+  private loadCities(country: string, state: string, selectedCity = ''): void {
+    const requestVersion = ++this.cityRequestVersion;
+    this.cityOptions.set([]);
+    if (!country || !state) return;
+
+    this.http
+      .post<{ data?: string[] }>(
+        'https://countriesnow.space/api/v0.1/countries/state/cities',
+        { country, state },
+      )
+      .pipe(
+        catchError(() => of({ data: [] as string[] })),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((response) => {
+        if (
+          requestVersion !== this.cityRequestVersion ||
+          this.form.controls.country.value !== country ||
+          this.form.controls.state.value !== state
+        ) return;
+        const cities = [...new Set((response.data ?? []).filter(
+          (city): city is string => typeof city === 'string' && !!city.trim(),
+        ))].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
+        this.cityOptions.set(cities);
+        if (selectedCity) this.form.controls.city.setValue(selectedCity, { emitEvent: false });
+      });
+  }
+
+  protected onStateChanged(): void {
+    this.cityOptions.set([]);
+    this.form.controls.city.setValue('');
+    const { country, state } = this.form.getRawValue();
+    if (state) this.loadCities(country, state);
   }
 
   protected fieldError(field: ProfileField): string {
@@ -916,6 +1107,7 @@ export class EditProfile implements OnInit {
   /* ------------------------------------------------------------------------ */
 
   protected saveProfile(): void {
+    if (!this.hasChanges()) return; // nothing changed: Save (and Enter) do nothing
     this.saveError.set('');
     this.saveSuccess.set('');
     this.form.markAllAsTouched();
@@ -1099,6 +1291,7 @@ export class EditProfile implements OnInit {
       this.pendingBackgroundPicture = file;
       this.backgroundPicturePreview.set(url);
     }
+    this.pictureChanged.set(true);
   }
 
   /** Cancel: forget the picked pictures and show the saved ones again. */
@@ -1115,6 +1308,7 @@ export class EditProfile implements OnInit {
     this.backgroundObjectUrl = null;
     this.pendingProfilePicture = null;
     this.pendingBackgroundPicture = null;
+    this.pictureChanged.set(false);
   }
 
   private revokeUrl(url: string | null): void {

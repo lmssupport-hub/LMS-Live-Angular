@@ -1,5 +1,3 @@
-
-
 <main class="relative z-10 w-full px-4 pb-7 sm:px-6 lg:px-10">
 <section class="w-full" aria-labelledby="profile-title">
   <h1 id="profile-title" class="px-1.5 pb-[11px] pt-[14px] text-[13px] font-normal text-[#4a4f52]">
@@ -24,7 +22,7 @@
               formControlName="firstName"
               type="text"
               autocomplete="given-name"
-              maxlength="100"
+              maxlength="50"
               placeholder=" "
               required
               (input)="restrictInput($event, 'firstName')"
@@ -48,7 +46,7 @@
               formControlName="lastName"
               type="text"
               autocomplete="family-name"
-              maxlength="100"
+              maxlength="50"
               placeholder=" "
               required
               (input)="restrictInput($event, 'lastName')"
@@ -129,7 +127,7 @@
           }
         </div>
 
-        <!-- Time Zone (custom dropdown with search) -->
+        <!-- Time Zone (custom dropdown with city name search) -->
         <div class="relative col-span-2" (click)="$event.stopPropagation()">
           <button
             type="button"
@@ -152,8 +150,8 @@
                   id="timeZone-search"
                   type="text"
                   autocomplete="off"
-                  placeholder="Search time zone"
-                  aria-label="Search time zone"
+                  placeholder="Search by city name"
+                  aria-label="Search time zone by city name"
                   class="h-8 w-full rounded-md bg-[#f4f4f4] px-3 text-[13px] text-[#353a3d] outline-none focus:ring-2 focus:ring-[#54b4c3]/40"
                   [value]="dropdownSearch()"
                   (input)="onSearchInput($event)"
@@ -161,7 +159,7 @@
                 />
               </div>
               <div id="timeZone-options" class="max-h-44 overflow-y-auto py-1" role="menu" aria-label="Time Zone">
-                @for (timeZone of filteredTimeZones(); track timeZone.value; let i = $index) {
+                @for (timeZone of filteredTimeZones(); track timeZone.key; let i = $index) {
                   <button
                     type="button"
                     role="menuitem"
@@ -172,7 +170,7 @@
                     (click)="chooseOption('timeZone', timeZone.value)"
                   >{{ timeZone.label }}</button>
                 } @empty {
-                  <p class="px-3 py-2 text-[13px] text-[#91979a]">No results found</p>
+                  <p class="px-3 py-2 text-[13px] text-[#91979a]" role="status">No matching cities found</p>
                 }
               </div>
             </div>
@@ -192,7 +190,7 @@
               [attr.aria-describedby]="fieldError('organizationAddress') ? 'organizationAddress-error' : null"
               class="pf-field peer block h-[74px] w-full resize-none rounded-[14px] border border-transparent bg-[#f4f4f4] px-[18px] pb-6 pt-[14px] text-sm text-[#353a3d] outline-none focus:border-[#54b4c3] focus:bg-white focus:ring-[3px] focus:ring-[#54b4c3]/20 aria-[invalid=true]:border-[#b42318] disabled:cursor-not-allowed disabled:bg-[#ececec] disabled:text-[#7a7f82]"
             ></textarea>
-            <label for="organizationAddress" class="float-label float-label-area">OrganizationAddress</label>
+            <label for="organizationAddress" class="float-label float-label-area">Organization Address</label>
             <span class="pointer-events-none absolute bottom-2 right-[18px] text-[11px] text-[#91979a]">{{ form.controls.organizationAddress.value.length }}/{{ limits.address }}</span>
           </div>
           @if (fieldError('organizationAddress'); as error) {
@@ -238,7 +236,7 @@
             <svg viewBox="0 0 24 24" class="h-3.5 w-3.5 shrink-0 fill-none stroke-[#777] transition-transform duration-200" [class.rotate-180]="openDropdown() === 'country'" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           </button>
           @if (openDropdown() === 'country') {
-            <div class="absolute bottom-[calc(100%+4px)] left-0 z-50 w-full min-w-44 rounded-lg border border-neutral-100 bg-white shadow-xl">
+            <div class="absolute left-0 top-[calc(100%+4px)] z-50 w-full min-w-44 rounded-lg border border-neutral-100 bg-white shadow-xl">
               <div class="border-b border-neutral-100 p-2">
                 <input
                   id="country-search"
@@ -271,83 +269,106 @@
           }
         </div>
 
-        <!-- State (dropdown with search showing only the selected country's states; text box until a country is chosen) -->
-        @if (stateOptions().length) {
-          <div class="relative col-span-1" (click)="$event.stopPropagation()">
-            <button
-              type="button"
-              id="state"
-              class="pf-trigger flex h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-[14px] border border-transparent bg-[#f4f4f4] px-[18px] text-left text-sm text-[#4a4f52] outline-none transition hover:bg-[#eeeeee] focus-visible:border-[#54b4c3] focus-visible:bg-white focus-visible:ring-[3px] focus-visible:ring-[#54b4c3]/20"
-              aria-label="State"
-              aria-haspopup="menu"
-              aria-controls="state-options"
-              [attr.aria-expanded]="openDropdown() === 'state'"
-              (click)="toggleDropdown('state')"
-              (keydown)="onTriggerKeydown($event, 'state')"
-            >
-              <span class="min-w-0 flex-1 truncate">{{ form.controls.state.value || 'State' }}</span>
-              <svg viewBox="0 0 24 24" class="h-3.5 w-3.5 shrink-0 fill-none stroke-[#777] transition-transform duration-200" [class.rotate-180]="openDropdown() === 'state'" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-            </button>
-            @if (openDropdown() === 'state') {
-              <div class="absolute left-0 top-[calc(100%+4px)] z-50 w-full min-w-44 rounded-lg border border-neutral-100 bg-white shadow-xl">
-                <div class="border-b border-neutral-100 p-2">
-                  <input
-                    id="state-search"
-                    type="text"
-                    autocomplete="off"
-                    placeholder="Search state"
-                    aria-label="Search state"
-                    class="h-8 w-full rounded-md bg-[#f4f4f4] px-3 text-[13px] text-[#353a3d] outline-none focus:ring-2 focus:ring-[#54b4c3]/40"
-                    [value]="dropdownSearch()"
-                    (input)="onSearchInput($event)"
-                    (keydown)="onSearchKeydown($event, 'state')"
-                  />
-                </div>
-                <div id="state-options" class="max-h-44 overflow-y-auto py-1" role="menu" aria-label="State">
-                  @for (state of filteredStates(); track state; let i = $index) {
-                    <button
-                      type="button"
-                      role="menuitem"
-                      [id]="'state-option-' + i"
-                      class="block min-h-9 w-full cursor-pointer px-3 text-left text-[13px] text-[#4a4f52] outline-none hover:bg-[#f6f6f6] focus-visible:bg-[#eef8fa]"
-                      [class.bg-[#eef8fa]]="activeIndex() === i"
-                      [class.font-semibold]="form.controls.state.value === state"
-                      (click)="chooseOption('state', state)"
-                    >{{ state }}</button>
-                  } @empty {
-                    <p class="px-3 py-2 text-[13px] text-[#91979a]">No results found</p>
-                  }
-                </div>
+        <!-- State (searchable dropdown; options depend on selected country) -->
+        <div class="relative col-span-1" (click)="$event.stopPropagation()">
+          <button
+            type="button"
+            id="state"
+            class="pf-trigger flex h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-[14px] border border-transparent bg-[#f4f4f4] px-[18px] text-left text-sm text-[#4a4f52] outline-none transition hover:bg-[#eeeeee] focus-visible:border-[#54b4c3] focus-visible:bg-white focus-visible:ring-[3px] focus-visible:ring-[#54b4c3]/20 disabled:cursor-not-allowed disabled:opacity-60"
+            aria-label="State"
+            aria-haspopup="menu"
+            aria-controls="state-options"
+            [disabled]="!form.controls.country.value"
+            [attr.aria-expanded]="openDropdown() === 'state'"
+            (click)="toggleDropdown('state')"
+            (keydown)="onTriggerKeydown($event, 'state')"
+          >
+            <span class="min-w-0 flex-1 truncate">{{ form.controls.state.value || 'State' }}</span>
+            <svg viewBox="0 0 24 24" class="h-3.5 w-3.5 shrink-0 fill-none stroke-[#777] transition-transform duration-200" [class.rotate-180]="openDropdown() === 'state'" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+          @if (openDropdown() === 'state') {
+            <div class="absolute left-0 top-[calc(100%+4px)] z-50 w-full min-w-44 rounded-lg border border-neutral-100 bg-white shadow-xl">
+              <div class="border-b border-neutral-100 p-2">
+                <input
+                  id="state-search"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="Search state"
+                  aria-label="Search state"
+                  class="h-8 w-full rounded-md bg-[#f4f4f4] px-3 text-[13px] text-[#353a3d] outline-none focus:ring-2 focus:ring-[#54b4c3]/40"
+                  [value]="dropdownSearch()"
+                  (input)="onSearchInput($event)"
+                  (keydown)="onSearchKeydown($event, 'state')"
+                />
               </div>
-            }
-          </div>
-        } @else {
-          <div class="relative col-span-1">
-            <input
-              id="state"
-              formControlName="state"
-              type="text"
-              autocomplete="address-level1"
-              maxlength="100"
-              placeholder=" "
-              class="pf-field peer h-11 w-full rounded-[14px] border border-transparent bg-[#f4f4f4] px-[18px] text-sm text-[#353a3d] outline-none transition-all focus:border-[#54b4c3] focus:bg-white focus:ring-[3px] focus:ring-[#54b4c3]/20"
-            />
-            <label for="state" class="float-label">State</label>
-          </div>
-        }
+              <div id="state-options" class="max-h-44 overflow-y-auto py-1" role="menu" aria-label="State">
+                @for (state of filteredStates(); track state; let i = $index) {
+                  <button
+                    type="button"
+                    role="menuitem"
+                    [id]="'state-option-' + i"
+                    class="block min-h-9 w-full cursor-pointer px-3 text-left text-[13px] text-[#4a4f52] outline-none hover:bg-[#f6f6f6] focus-visible:bg-[#eef8fa]"
+                    [class.bg-[#eef8fa]]="activeIndex() === i"
+                    [class.font-semibold]="form.controls.state.value === state"
+                    (click)="chooseOption('state', state)"
+                  >{{ state }}</button>
+                } @empty {
+                  <p class="px-3 py-2 text-[13px] text-[#91979a]" role="status">No results found</p>
+                }
+              </div>
+            </div>
+          }
+        </div>
 
-        <!-- City -->
-        <div class="relative col-span-1">
-          <input
+        <!-- City (searchable dropdown; options depend on selected state) -->
+        <div class="relative col-span-1" (click)="$event.stopPropagation()">
+          <button
+            type="button"
             id="city"
-            formControlName="city"
-            type="text"
-            autocomplete="address-level2"
-            maxlength="100"
-            placeholder=" "
-            class="pf-field peer h-11 w-full rounded-[14px] border border-transparent bg-[#f4f4f4] px-[18px] text-sm text-[#353a3d] outline-none transition-all focus:border-[#54b4c3] focus:bg-white focus:ring-[3px] focus:ring-[#54b4c3]/20"
-          />
-          <label for="city" class="float-label">City</label>
+            class="pf-trigger flex h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-[14px] border border-transparent bg-[#f4f4f4] px-[18px] text-left text-sm text-[#4a4f52] outline-none transition hover:bg-[#eeeeee] focus-visible:border-[#54b4c3] focus-visible:bg-white focus-visible:ring-[3px] focus-visible:ring-[#54b4c3]/20 disabled:cursor-not-allowed disabled:opacity-60"
+            aria-label="City"
+            aria-haspopup="menu"
+            aria-controls="city-options"
+            [disabled]="!form.controls.state.value"
+            [attr.aria-expanded]="openDropdown() === 'city'"
+            (click)="toggleDropdown('city')"
+            (keydown)="onTriggerKeydown($event, 'city')"
+          >
+            <span class="min-w-0 flex-1 truncate">{{ form.controls.city.value || 'City' }}</span>
+            <svg viewBox="0 0 24 24" class="h-3.5 w-3.5 shrink-0 fill-none stroke-[#777] transition-transform duration-200" [class.rotate-180]="openDropdown() === 'city'" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+          @if (openDropdown() === 'city') {
+            <div class="absolute left-0 top-[calc(100%+4px)] z-50 w-full min-w-44 rounded-lg border border-neutral-100 bg-white shadow-xl">
+              <div class="border-b border-neutral-100 p-2">
+                <input
+                  id="city-search"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="Search city"
+                  aria-label="Search city"
+                  class="h-8 w-full rounded-md bg-[#f4f4f4] px-3 text-[13px] text-[#353a3d] outline-none focus:ring-2 focus:ring-[#54b4c3]/40"
+                  [value]="dropdownSearch()"
+                  (input)="onSearchInput($event)"
+                  (keydown)="onSearchKeydown($event, 'city')"
+                />
+              </div>
+              <div id="city-options" class="max-h-44 overflow-y-auto py-1" role="menu" aria-label="City">
+                @for (city of filteredCities(); track city; let i = $index) {
+                  <button
+                    type="button"
+                    role="menuitem"
+                    [id]="'city-option-' + i"
+                    class="block min-h-9 w-full cursor-pointer px-3 text-left text-[13px] text-[#4a4f52] outline-none hover:bg-[#f6f6f6] focus-visible:bg-[#eef8fa]"
+                    [class.bg-[#eef8fa]]="activeIndex() === i"
+                    [class.font-semibold]="form.controls.city.value === city"
+                    (click)="chooseOption('city', city)"
+                  >{{ city }}</button>
+                } @empty {
+                  <p class="px-3 py-2 text-[13px] text-[#91979a]" role="status">No results found</p>
+                }
+              </div>
+            </div>
+          }
         </div>
 
         <!-- Postal Code -->
@@ -439,7 +460,7 @@
       <!-- Actions -->
       <div class="mt-6 flex justify-center gap-5 lg:mt-auto lg:pt-6">
         <button type="button" data-no-enter-save (click)="cancel()" class="h-[29px] w-[123px] cursor-pointer rounded-full bg-[#f1f2f2] text-xs font-medium text-[#3d4144] transition hover:bg-[#e6e8e8] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#267a89]/45">Cancel</button>
-        <button type="submit" data-no-enter-save [disabled]="saving()" class="h-[29px] w-[123px] cursor-pointer rounded-full bg-[#62bccb] text-xs font-medium text-white transition hover:bg-[#52a9b8] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#267a89]/45 disabled:cursor-not-allowed disabled:opacity-60">Save</button>
+        <button type="submit" data-no-enter-save [disabled]="saving() || !hasChanges()" class="h-[29px] w-[123px] cursor-pointer rounded-full bg-[#62bccb] text-xs font-medium text-white transition hover:bg-[#52a9b8] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#267a89]/45 disabled:cursor-not-allowed disabled:opacity-60">Save</button>
       </div>
 
       @if (saveError()) {
@@ -509,7 +530,6 @@
         <dl class="mt-5 flex flex-col gap-4 text-[13px] leading-[18px]">
           <div class="grid grid-cols-[129px_1fr]"><dt>Department :</dt><dd class="m-0 break-words">{{ form.controls.department.value || 'Not provided' }}</dd></div>
           <div class="grid grid-cols-[129px_1fr]"><dt>Organization :</dt><dd class="m-0 break-words">{{ form.controls.organizationName.value || 'Not provided' }}</dd></div>
-
           <div class="grid grid-cols-[129px_1fr]"><dt>Time Zone :</dt><dd class="m-0 break-words">{{ form.controls.timeZone.value ? timeZoneLabel(form.controls.timeZone.value) : 'Not provided' }}</dd></div>
           <div class="grid grid-cols-[129px_1fr]"><dt>Address :</dt><dd class="m-0 break-words">{{ form.controls.personalAddress.value || 'Not provided' }}</dd></div>
           <div class="grid grid-cols-[129px_1fr]"><dt>Country :</dt><dd class="m-0 break-words">{{ form.controls.country.value || 'Not provided' }}</dd></div>

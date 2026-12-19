@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Certificate issued</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  @media only screen and (max-width:620px) {
+    .px { padding-left:20px !important; padding-right:20px !important; }
+    .tagline { font-size:15px !important; }
+  }
+</style>
+</head>
+<body style="margin:0;padding:0;background:#f4f6f7;">
+<div style="display:none;max-height:0;overflow:hidden;">Congratulations! Your certificate for {{courseName}} is ready on Vativa Hub.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td align="center" style="padding:14px 8px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:660px;background:#ffffff;border-radius:12px;overflow:hidden;font-family:'DM Sans',Arial,Helvetica,sans-serif;color:#333333;">
+
+  <!-- Header: logo (left) + tagline (centre) -->
+  <tr><td class="px" style="padding:22px 28px 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+      <tr>
+        <td width="110" valign="top" align="left">
+          <img src="{{assetBaseUrl}}/vativa-logo.png" width="46" alt="Vativa Hub" style="display:block;border:0;width:46px;height:auto;">
+          <div style="padding-top:3px;color:#b8892b;font-size:8px;line-height:10px;font-weight:700;white-space:nowrap;">VATIVAHUB</div>
+          <div style="color:#8a6a2a;font-size:5px;line-height:7px;white-space:nowrap;">DESIGN &amp; DEVELOPMENT</div>
+        </td>
+        <td valign="top" align="center">
+          <div class="tagline" style="padding-top:14px;font-size:17px;line-height:24px;font-weight:700;color:#555555;">Learn More. Achieve More. Become More.</div>
+        </td>
+        <td width="110" style="font-size:0;line-height:0;">&nbsp;</td>
+      </tr>
+    </table>
+  </td></tr>
+
+  <!-- Congratulations banner -->
+  <tr><td class="px" align="center" style="padding:30px 28px 0;">
+    <img src="{{assetBaseUrl}}/congratulations-banner.png" width="572" alt="Congratulations" style="display:block;border:0;width:100%;max-width:572px;height:auto;border-radius:18px;box-shadow:0 4px 8px rgba(0,0,0,0.28);">
+  </td></tr>
+
+  <!-- Completed course thumbnail: same frame as the course mails, the picture is cropped to fit -->
+  <tr><td class="px" align="center" style="padding:26px 44px 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:500px;">
+      <tr>
+        <td background="{{thumbnailUrl}}" bgcolor="#1e2224" height="255" aria-label="{{courseName}}" style="height:255px;border-radius:22px;background:#1e2224 url('{{thumbnailUrl}}') center/cover no-repeat;box-shadow:0 4px 8px rgba(0,0,0,0.28);font-size:0;line-height:0;">&nbsp;</td>
+      </tr>
+    </table>
+  </td></tr>
+
+  <!-- Message -->
+  <tr><td class="px" style="padding:30px 44px 0;">
+    <h1 style="margin:0 0 20px;font-size:22px;line-height:30px;font-weight:600;color:#333333;">Hello {{userName}},</h1>
+    <p style="margin:0 0 4px;font-size:11px;line-height:21px;font-weight:700;">Congratulations! You've successfully earned your certificate!</p>
+    <p style="margin:0 0 4px;font-size:11px;line-height:21px;">We're delighted to inform you that you have successfully completed the <strong>{{courseName}}</strong> course on Vativa Hub. Your certificate has been officially issued in recognition of your dedication, hard work, and commitment to learning.</p>
+    <p style="margin:0 0 4px;font-size:11px;line-height:21px;">Your achievement deserves to be celebrated!</p>
+    <ul style="margin:0 0 4px;padding-left:22px;font-size:11px;line-height:21px;">
+      <li>Your course completion has been successfully verified.</li>
+      <li>Your certificate is now available for <a href="{{certificateUrl}}" target="_blank" style="color:#4ab4c6;font-weight:600;text-decoration:underline;">download.</a></li>
+      <li>Access your certificate anytime through your LMS account.</li>
+      <li>Share your achievement and showcase your newly acquired skills.</li>
+    </ul>
+    <p style="margin:0 0 4px;font-size:11px;line-height:21px;font-weight:700;">Every achievement begins with a step forward. Celebrate your success and keep learning, growing, and achieving more!</p>
+    <p style="margin:0;font-size:11px;line-height:21px;font-weight:700;color:#4ab4c6;">The Vativa Hub Team</p>
+  </td></tr>
+
+  <!-- Footer -->
+  <tr><td align="center" style="padding:34px 16px 30px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+      <tr>
+        <td style="font-size:11px;font-weight:600;padding-right:6px;">Stay Connected</td>
+        {{socialLinks}}
+      </tr>
+    </table>
+  </td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
